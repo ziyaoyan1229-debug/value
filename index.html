@@ -757,7 +757,6 @@ function home() {
   const closed = marketClosed();
   $('#app').innerHTML = `
     ${topNav('home')}
-    ${findBar()}
     ${groupBar()}
     <div class="ticker">${closed ? '<span class="flat">未開盤</span>' : ''}${tick}</div>
     ${P ? `<div class="chartbox preview"><div class="charttools"><a class="pvname" href="#s${P.code}"><span class="muted num">${P.code}</span> ${P.name} <span class="muted">${MNAME[P.method]}河流圖 ›</span></a><span class="pill ${P.verdict.zone}">${P.verdict.zone}</span></div>
