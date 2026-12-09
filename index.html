@@ -185,17 +185,33 @@ dialog.gedlg{margin:calc(env(safe-area-inset-top) + 48px) auto auto;max-height:c
 .geditor input#g-name{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px;max-width:260px}
 .gpick{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px}
 .gpick label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
-.askbox{margin-top:16px;display:grid;gap:6px}
+.askbox{margin-top:16px;display:grid;gap:6px;overflow:visible}
 .promptpre{white-space:pre-wrap;font-family:var(--f-body);font-size:12.5px;line-height:1.6;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;max-height:280px;overflow:auto;margin:6px 0 0}
 .askbox textarea{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;resize:vertical;width:100%}
 /* 問 AI：兩排三格，第一格是標題 —— 問 AI｜Claude｜ChatGPT ／ Gemini｜Grok｜DeepSeek */
 .askrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:560px;width:100%;margin-inline:auto;align-items:stretch}
 .askrow h3{margin:0;display:flex;align-items:center;justify-content:center;white-space:nowrap}
-.askbtns{display:contents}
+.askbtns{display:contents}.askbtns[hidden]{display:none}
 .askrow h3{font-size:20px}.askbtns .gtab{font-size:15.5px;padding-block:11px;gap:5px;padding-inline:4px;letter-spacing:-.01em}.askbtns .aico{width:19px;height:19px;flex:none} /* 問 AI 放大 */
 .askbtns .gtab{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-decoration:none;padding-inline:6px;min-width:0}
 .aico{width:16px;height:16px;border-radius:4px;flex:none}
 a.gtab{text-decoration:none;display:inline-block}
+/* 問 AI 一行：標題｜下拉選單｜問 */
+.askline{display:flex;align-items:center;gap:10px;max-width:560px;width:100%;margin-inline:auto}
+.askline h3{margin:0;font-size:20px;white-space:nowrap;flex:none}
+.asksel{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.asksel{position:relative;padding:0}
+.askcur{flex:1;min-width:0;display:flex;align-items:center;gap:10px;font:inherit;font-size:16px;color:var(--ink);background:transparent;border:0;padding:10px 12px;cursor:pointer;text-align:left}
+.askcur .an{flex:1}.askcur .acaret{color:var(--muted)}
+.askmenu{position:absolute;left:-1px;right:-1px;top:calc(100% + 4px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / .35);padding:4px;display:grid}
+.askmenu[hidden]{display:none}
+.askmenu button{display:flex;align-items:center;gap:10px;font:inherit;font-size:16px;color:var(--ink);background:transparent;border:0;border-radius:7px;padding:10px 10px;cursor:pointer;text-align:left}
+.askmenu button:hover,.askmenu button[aria-selected=true]{background:var(--accent-soft)}
+.askmenu .ack{margin-left:auto;color:var(--accent,#4ea1ff);font-weight:700}
+.asksel .aico{width:20px;height:20px;border-radius:5px}
+.askgo{flex:none;font-size:16px;padding:11px 20px;font-weight:700}
+.askdlg .aqlist{display:grid;gap:8px}.askdlg .aq{text-align:left;white-space:normal;line-height:1.5;padding:10px 12px;font-size:15px}.askdlg textarea{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;box-sizing:border-box;resize:vertical}.askdlg #aq-send{justify-self:end;padding-inline:20px}.askdlg .body{padding:12px 16px 16px;overflow:auto;align-content:start;grid-auto-rows:max-content}
+.askhint{margin:2px auto 0;font-size:12.5px;max-width:560px;width:100%}.askhint:empty{display:none}
 .askout{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px;font-size:14.5px;line-height:1.7}
 .logo{display:block;width:168px;height:auto;color:var(--strong)}
 header.top{align-items:center}
@@ -525,6 +541,7 @@ function univNeeded() { // 目前畫面要用到、但還沒載入的股票
   const h = location.hash.slice(1), m = h.match(/^s(\d{4})(?:-|$)/), out = [];
   if (m) out.push(m[1]);
   if (/^(home|cmp)?$/.test(h.replace(/^#/, '')) || /^cmp/.test(h)) out.push(...((G.list[G.cur] || {}).codes || []));
+  if (/^cmp/.test(h) && CMP.my) out.push(...MY.list.map(x => x.code)); // 個股比較的「我的持股」群組
   if (/^my|^calc/.test(h)) out.push(...MY.list.map(x => x.code));
   return out.filter(c => !DATA.stocks.some(s => s.code === c));
 }
@@ -617,10 +634,12 @@ function bindFind() {
 function topNav(on) {
   return `<nav class="topnav" aria-label="主題"><a href="#home"${on === 'home' ? ' aria-current="page"' : ''}>河流圖</a><a href="#cmp"${on === 'cmp' ? ' aria-current="page"' : ''}>個股比較</a><a href="#my"${on === 'my' ? ' aria-current="page"' : ''}>我的持股</a><a href="#calc"${on === 'calc' ? ' aria-current="page"' : ''}>存股試算</a></nav>`;
 }
-function groupBar() {
-  const n = G.list.length, rows = (n > 1 ? [0, 1, 2, 3, 4] : [0]).map(() => G.list.map((g, i) => `<div class="wrow${i === G.cur ? ' on' : ''}" data-i="${i}" role="option" aria-selected="${i === G.cur}"><span class="wn">${esc(g.name)}</span><span class="muted">${g.codes.length} 檔</span></div>`).join('')).join('');
+// withMy（個股比較用）：最上面多一個自動產生的「我的持股」群組
+function groupBar(withMy) {
+  const L = withMy ? [myGroup(), ...G.list] : G.list, cur = withMy ? (CMP.my ? 0 : G.cur + 1) : G.cur;
+  const n = L.length, rows = (n > 1 ? [0, 1, 2, 3, 4] : [0]).map(() => L.map((g, i) => `<div class="wrow${i === cur ? ' on' : ''}${g.my ? ' wmy' : ''}" data-i="${i}" role="option" aria-selected="${i === cur}"><span class="wn">${g.my ? '★ ' : ''}${esc(g.name)}</span><span class="muted">${g.my ? '自動・' : ''}${g.codes.length} 檔</span></div>`).join('')).join('');
   const add = `<button class="gtab gadd" type="button" id="g-add" aria-label="新增群組" title="${G.list.length < G_LIMIT ? '新增群組' : '最多十個群組'}"${G.list.length < G_LIMIT ? '' : ' disabled'}>＋</button>`;
-  return `<div class="gbar gwbar">${add}<div class="wheel gwheel" id="gwheel" role="listbox" aria-label="群組，上下滾動切換">${rows}</div><button class="gtab gedit" type="button" id="g-edit">✎ 編輯</button></div>`;
+  return `<div class="gbar gwbar">${add}<div class="wheel gwheel" id="gwheel" role="listbox" aria-label="群組，上下滾動切換">${rows}</div><button class="gtab gedit" type="button" id="g-edit"${withMy && CMP.my ? ' title="我的持股要到「我的持股」頁修改"' : ''}>✎ 編輯</button></div>`;
 }
 // 編輯群組：和「＋新增」一樣跳出一個視窗編輯，按「完成」或 ✕ 關掉回到原本的畫面
 function gOpenEdit() {
@@ -663,12 +682,14 @@ function gOpenEdit() {
   d.addEventListener('close', () => { G.q = ''; d.remove(); const y = window.scrollY; mainView(); window.scrollTo(0, y); });
   d.showModal(); if (document.activeElement) document.activeElement.blur();
 }
-function bindGroups() {
-  wheelBind($('#gwheel'), G.list.length, G.cur, i => { G.cur = i; G.editing = false; G.q = ''; G.pick = null; const y = window.scrollY; mainView(); window.scrollTo(0, y); }, gOpenEdit); // 點已選的群組＝到編輯群組頁
-  $('#g-edit').onclick = gOpenEdit;
+function bindGroups(withMy) {
+  const toMy = () => { location.hash = 'my'; }, edit = () => (withMy && CMP.my ? toMy() : gOpenEdit()); // 「我的持股」群組沒有編輯視窗，直接到我的持股頁
+  const sel = i => { if (withMy) { cmpSetMy(i === 0); if (i === 0) return; i--; } G.cur = i; };
+  wheelBind($('#gwheel'), G.list.length + (withMy ? 1 : 0), withMy ? (CMP.my ? 0 : G.cur + 1) : G.cur, i => { sel(i); G.editing = false; G.q = ''; G.pick = null; const y = window.scrollY; mainView(); window.scrollTo(0, y); }, edit); // 點已選的群組＝到編輯群組頁
+  $('#g-edit').onclick = edit;
   const add = $('#g-add'); if (add) add.onclick = async () => { // 先取名字，按確定才建立；新群組選取並置中，接著打開編輯加股票
     const name = await gAsk({title: '新增群組', value: `群組${G.list.length + 1}`}); if (!name || G.list.length >= G_LIMIT) return;
-    G.list.push({name: name.slice(0, 12), codes: []}); G.cur = G.list.length - 1; G.pick = null; saveGroups(); gOpenEdit(); };
+    G.list.push({name: name.slice(0, 12), codes: []}); G.cur = G.list.length - 1; G.pick = null; if (withMy) cmpSetMy(false); saveGroups(); gOpenEdit(); };
   const done = $('#g-done'); if (done) done.onclick = () => { G.q = ''; const n = $('#g-name').value.trim(); if (n) G.list[G.cur].name = n.slice(0, 12); G.editing = false; saveGroups(); mainView(); };
   const del = $('#g-del'); if (del) del.onclick = async () => { // 刪除要再按一次確定
     if (!await gAsk({title: `確定刪除「${G.list[G.cur].name}」？`, ok: '刪除', danger: true})) return;
@@ -1045,7 +1066,11 @@ function todayPanel(s) {
 }
 
 // 問 AI：Claude 用訪客自己的 Claude 帳號（網頁內直接回答）；ChatGPT 開新分頁，用訪客自己的 ChatGPT
-const ASK = {code: null, q: '', text: '', busy: false, err: '', ctrl: null};
+const ASK = {code: null, q: '', text: '', busy: false, err: '', ctrl: null, ai: 'gpt'};
+try { ASK.ai = localStorage.getItem('value-ask-ai') || 'gpt'; } catch (e) {}
+// 問 AI 的下拉選單：ChatGPT 排第一（預設），每個選項都有原本的官方小圖示
+const AIS = [['gpt', 'ChatGPT', 'chatgpt.com'], ['claude', 'Claude', 'claude.ai'], ['gem', 'Gemini', 'gemini.google.com'], ['grok', 'Grok', 'grok.com'], ['ds', 'DeepSeek', 'deepseek.com']];
+const aiIco = (dom, sz = 20) => `<img class="aico" src="https://www.google.com/s2/favicons?domain=${dom}&sz=64" alt="" width="${sz}" height="${sz}" loading="lazy" onerror="this.style.visibility='hidden'">`;
 function stockContext(s) {
   const v = s.verdict, m = s[s.method], b = LIVE.briefs[s.code], snap = lastSnap(s), rec = s.recent || [], U = UN(s);
   const L = [`【股票】${s.code} ${s.name}（${s.sector}）`];
@@ -1068,18 +1093,66 @@ function stockContext(s) {
 const ASK_RULES = '你是「Value 價值台股」網站的研究助手。下面是本站整理好的這檔股票資料，請以這些資料為主要依據回答使用者的問題。用繁體中文、白話短句回答，先講結論。只根據下面提供的資料和你確定的公開事實回答；不確定就說不確定，不准編造數字。採保守、長期持有的角度。不給明牌，不談槓桿、融資、期貨、選擇權。回答最後一行一定要寫：這是研究參考，不是投資保證，請自己決定。';
 function askBox(s) {
   const mine = ASK.code === s.code;
-  return `<div class="box askbox"><div class="askrow"><h3>問 AI</h3>
-    <div class="askbtns"><button type="button" class="gtab" id="ask-claude"><img class="aico" src="https://www.google.com/s2/favicons?domain=claude.ai&sz=64" alt="" width="16" height="16" loading="lazy" onerror="this.remove()"><span>${mine && ASK.busy ? '回答中…' : 'Claude'}</span></button>
+  if (!AIS.some(a => a[0] === ASK.ai)) ASK.ai = AIS[0][0];
+  const sel = AIS.some(a => a[0] === ASK.ai) ? ASK.ai : AIS[0][0], cur = AIS.find(a => a[0] === sel);
+  // 問 AI 一行：標題｜下拉選 AI｜「問」按鈕。原本五個按鈕保留在下面（隱藏），按「問」就代按選到的那一個
+  return `<div class="box askbox"><div class="askline">
+    <div class="asksel" id="ask-dd"><button type="button" class="askcur" id="ask-ai" aria-haspopup="listbox" aria-expanded="false" aria-label="選擇要問的 AI">${aiIco(cur[2])}<span class="an">${cur[1]}</span><span class="acaret" aria-hidden="true">▾</span></button>
+      <div class="askmenu" role="listbox" hidden>${AIS.map(a => `<button type="button" role="option" data-ai="${a[0]}" aria-selected="${a[0] === sel}">${aiIco(a[2])}<span>${a[1]}</span>${a[0] === sel ? '<span class="ack">✓</span>' : ''}</button>`).join('')}</div></div>
+    <button type="button" class="gtab askgo" id="ask-go" aria-pressed="true">${mine && ASK.busy ? '回答中…' : '詢問'}</button></div>
+    <div class="askbtns" hidden><button type="button" class="gtab" id="ask-claude"><img class="aico" src="https://www.google.com/s2/favicons?domain=claude.ai&sz=64" alt="" width="16" height="16" loading="lazy" onerror="this.remove()"><span>${mine && ASK.busy ? '回答中…' : 'Claude'}</span></button>
       <a class="gtab" id="ask-gpt" href="#" target="_blank" rel="noopener"><img class="aico" src="https://www.google.com/s2/favicons?domain=chatgpt.com&sz=64" alt="" width="16" height="16" loading="lazy" onerror="this.remove()"><span>ChatGPT</span></a>
       <a class="gtab" id="ask-gem" href="https://gemini.google.com/app" target="_blank" rel="noopener"><img class="aico" src="https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64" alt="" width="16" height="16" loading="lazy" onerror="this.remove()"><span>Gemini</span></a>
       <a class="gtab" id="ask-grok" href="#" target="_blank" rel="noopener"><img class="aico" src="https://www.google.com/s2/favicons?domain=grok.com&sz=64" alt="" width="16" height="16" loading="lazy" onerror="this.remove()"><span>Grok</span></a>
-      <a class="gtab" id="ask-ds" href="https://chat.deepseek.com/" target="_blank" rel="noopener"><img class="aico" src="https://www.google.com/s2/favicons?domain=deepseek.com&sz=64" alt="" width="16" height="16" loading="lazy" onerror="this.remove()"><span>DeepSeek</span></a></div></div>
+      <a class="gtab" id="ask-ds" href="https://chat.deepseek.com/" target="_blank" rel="noopener"><img class="aico" src="https://www.google.com/s2/favicons?domain=deepseek.com&sz=64" alt="" width="16" height="16" loading="lazy" onerror="this.remove()"><span>DeepSeek</span></a></div>
+    <p class="muted askhint" id="ask-hint">${({gem: 'Gemini 不能直接帶入問題：按「詢問」選好問題後會先複製，打開後貼上就好。', ds: 'DeepSeek 不能直接帶入問題：按「詢問」選好問題後會先複製，打開後貼上就好。'})[sel] || ''}</p>
     <div id="ask-out" class="askout"${mine && (ASK.text || ASK.err) ? '' : ' hidden'}>${mine ? (ASK.err ? `<span class="nodata">${esc(ASK.err)}</span>` : esc(ASK.text)) : ''}</div></div>`;
 }
-function buildPrompt(s) { return `${ASK_RULES}\n\n=== 本站資料 ===\n${stockContext(s)}\n\n=== 我的問題 ===\n根據以上資料，${s.name}現在是該分批買、續抱、還是先觀察？請說明理由、要注意的風險，以及可以參考的進出場價位。`; }
+// 詢問視窗裡的常見問題（{n}＝股票名稱）；第一題是原本的預設問題
+const ASK_QS = ['{n}現在是該分批買、續抱、還是先觀察？請說明理由、要注意的風險，以及可以參考的進出場價位。',
+  '{n}現在的股價算貴還是便宜？和它過去五年的評價比起來在什麼位置？',
+  '{n}最近的獲利和營收狀況怎麼樣？有沒有變好或變差的跡象？',
+  '持有{n}最需要注意哪些風險？什麼情況出現時要提高警覺？',
+  '{n}的殖利率和配息穩不穩定？適不適合保守的長期存股？',
+  '最近有哪些重要消息或產業變化，可能影響{n}的股價？'];
+function buildPrompt(s, qq) { const n = s.kind === 'index' ? '大盤' : s.name, q = (qq || ASK_QS[0]).replace(/\{n\}/g, n); return `${ASK_RULES}\n\n=== 本站資料 ===\n${stockContext(s)}\n\n=== 我的問題 ===\n根據以上資料，${q}`; }
 function bindAsk(s) {
   const gpt = $('#ask-gpt'), btn = $('#ask-claude'); if (!btn) return;
-  const q = () => buildPrompt(s);
+  const q = () => buildPrompt(s, ASK.q);
+  const ai = $('#ask-ai'), go = $('#ask-go');
+  const HINT = {gem: 'Gemini 不能直接帶入問題：按「詢問」選好問題後會先複製，打開後貼上就好。', ds: 'DeepSeek 不能直接帶入問題：按「詢問」選好問題後會先複製，打開後貼上就好。'};
+  const DOM = {claude: 'claude.ai', gpt: 'chatgpt.com', gem: 'gemini.google.com', grok: 'grok.com', ds: 'deepseek.com'};
+  const dd = $('#ask-dd'), menu = dd && dd.querySelector('.askmenu');
+  const setOpen = on => { menu.hidden = !on; ai.setAttribute('aria-expanded', on); if (on) setTimeout(() => document.addEventListener('click', offClick), 0); else document.removeEventListener('click', offClick); };
+  const offClick = e => { if (!dd.contains(e.target)) setOpen(false); };
+  if (ai) ai.onclick = () => setOpen(menu.hidden);
+  if (menu) menu.querySelectorAll('[data-ai]').forEach(b => b.onclick = () => { const k = b.dataset.ai, a = AIS.find(x => x[0] === k); ASK.ai = k; try { localStorage.setItem('value-ask-ai', k); } catch (e) {}
+    ai.innerHTML = `${aiIco(a[2])}<span class="an">${a[1]}</span><span class="acaret" aria-hidden="true">▾</span>`;
+    menu.querySelectorAll('[data-ai]').forEach(x => { const on = x === b; x.setAttribute('aria-selected', on); const ck = x.querySelector('.ack'); if (on && !ck) x.insertAdjacentHTML('beforeend', '<span class="ack">✓</span>'); if (!on && ck) ck.remove(); });
+    $('#ask-hint').textContent = HINT[k] || ''; setOpen(false); });
+  // 按「詢問」：跳出視窗選要問這檔股票的哪個問題（也可以自己打），選好就交給上面選的 AI
+  const send = qq => { ASK.q = qq; const k = ASK.ai, el = $('#ask-' + k); if (!el) return;
+    gpt.href = 'https://chatgpt.com/?q=' + encodeURIComponent(q()); const gk = $('#ask-grok'); if (gk) gk.href = 'https://grok.com/?q=' + encodeURIComponent(q());
+    el.click();
+    if (k === 'gem' || k === 'ds') { const h = $('#ask-hint'); if (h) { h.textContent = '問題已經複製好了，在打開的頁面貼上就可以。'; setTimeout(() => { const h2 = $('#ask-hint'); if (h2) h2.textContent = HINT[k]; }, 5000); } } };
+  if (go) go.onclick = () => {
+    if (ASK.busy) return;
+    const n = s.kind === 'index' ? '大盤' : s.name, aiName = (AIS.find(x => x[0] === ASK.ai) || AIS[0])[1];
+    const d = document.createElement('dialog'); d.className = 'ntf gedlg askdlg';
+    d.innerHTML = `<div class="hd"><h3>問 ${esc(aiName)}：${esc(n)}</h3><button class="gtab" type="button" id="aq-x" aria-label="關閉">✕</button></div>
+      <div class="body"><p class="muted" style="margin:0;font-size:13px">點一個問題，就會連同本站整理的${esc(n)}資料一起交給 ${esc(aiName)}。</p>
+        <div class="aqlist">${ASK_QS.map((x, i) => `<button type="button" class="gtab aq" data-q="${i}">${esc(x.replace(/\{n\}/g, n))}</button>`).join('')}</div>
+        <h4 class="gesub">自己問</h4>
+        <textarea id="aq-own" rows="2" placeholder="例如：${esc(n)}和同業比起來怎麼樣？"></textarea>
+        <button type="button" class="gtab" id="aq-send" aria-pressed="true">送出</button></div>`;
+    document.body.appendChild(d);
+    d.querySelector('#aq-x').onclick = () => d.close();
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    d.addEventListener('close', () => d.remove());
+    d.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { d.close(); send(ASK_QS[+b.dataset.q]); });
+    d.querySelector('#aq-send').onclick = () => { const v = d.querySelector('#aq-own').value.trim(); if (!v) { d.querySelector('#aq-own').focus(); return; } d.close(); send(v); };
+    d.showModal(); if (document.activeElement) document.activeElement.blur();
+  };
   gpt.href = 'https://chatgpt.com/?q=' + encodeURIComponent(q());
   const grok = $('#ask-grok'); if (grok) grok.href = 'https://grok.com/?q=' + encodeURIComponent(q());
   // Gemini、DeepSeek 不能從網址帶入問題：先把問題複製起來，打開後貼上
@@ -1089,10 +1162,10 @@ function bindAsk(s) {
     if (ASK.busy) return;
     const out = () => $('#ask-out');
     Object.assign(ASK, {code: s.code, text: '', err: '', busy: true});
-    btn.querySelector('span').textContent = '回答中…'; out().hidden = false; out().textContent = '思考中…';
+    btn.querySelector('span').textContent = '回答中…'; if ($('#ask-go')) $('#ask-go').textContent = '回答中…'; out().hidden = false; out().textContent = '思考中…';
     let sample = null;
     try { sample = await window.claude?.use?.('sample'); } catch (e) {}
-    if (!sample) { Object.assign(ASK, {busy: false, err: '要先登入 Claude 才能在這裡問 Claude，或改按「問 ChatGPT」。'}); out().innerHTML = `<span class="nodata">${ASK.err}</span>`; btn.querySelector('span').textContent = 'Claude'; return; }
+    if (!sample) { Object.assign(ASK, {busy: false, err: '要先登入 Claude 才能在這裡問 Claude，或改按「問 ChatGPT」。'}); out().innerHTML = `<span class="nodata">${ASK.err}</span>`; btn.querySelector('span').textContent = 'Claude'; if ($('#ask-go')) $('#ask-go').textContent = '詢問'; return; }
     try {
       const r = await sample(q(), {
         cache: false, onText: u => { ASK.text = u.text; const o = out(); if (o && ASK.code === s.code) o.textContent = u.text; }});
@@ -1102,7 +1175,7 @@ function bindAsk(s) {
     }
     ASK.busy = false;
     const o = out(); if (o && ASK.code === s.code) { if (ASK.err) o.innerHTML = `<span class="nodata">${ASK.err}</span>`; else o.textContent = ASK.text; }
-    const b2 = $('#ask-claude'); if (b2) b2.querySelector('span').textContent = 'Claude';
+    const b2 = $('#ask-claude'); if (b2) b2.querySelector('span').textContent = 'Claude'; const g2 = $('#ask-go'); if (g2) g2.textContent = '詢問';
   };
 }
 function detail(code, tab) {
@@ -1441,7 +1514,11 @@ async function pushSync(s) {
   if (canPush()) navigator.serviceWorker.register('sw.js').then(() => pushSync()).catch(() => {});
 })();
 // 個股比較：選 2～4 檔，上面是漲跌幅疊圖（起點都設成 100），下面逐項並排，每一項標出最好的一檔
-const CMP = {period: '1y', ix: true, hide: new Set(), sort: null, dir: 1};
+const CMP = {period: '1y', ix: true, hide: new Set(), sort: null, dir: 1, my: false};
+try { CMP.my = localStorage.getItem('value-cmp-my') === '1'; } catch (e) {}
+// 個股比較的「我的持股」群組：自動帶入「我的持股」頁的股票（不能編輯、不能刪除，持股一變就跟著變）
+const myGroup = () => ({name: '我的持股', codes: [...new Set(MY.list.map(h => h.code))], my: true});
+function cmpSetMy(on) { CMP.my = on; try { localStorage.setItem('value-cmp-my', on ? '1' : '0'); } catch (e) {} }
 const CMP_COL = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)', 'var(--c8)', 'var(--c9)', 'var(--c10)'];
 const cmpColor = i => i < CMP_COL.length ? CMP_COL[i] : `hsl(${Math.round((i * 137.5) % 360)} 62% 56%)`; // 超過 10 檔用黃金角換色，不重複
 const CMP_P = {'1m': '近 20 日', '1y': '1 年', '3y': '3 年', '5y': '5 年'};
@@ -1673,7 +1750,8 @@ function calcPage() {
 // 個股比較：和河流圖一樣用上面的群組列選群組，群組內全部股票一起比。上面是漲跌幅疊圖（起點都設成 100，點圖例可隱藏），
 // 下面是一檔一列的比較表，點欄位標題排序，每一欄最好的一檔加粗並標「最佳」
 function cmpPage() {
-  const g = G.list[G.cur], list = g ? DATA.stocks.filter(s => g.codes.includes(s.code)) : [], p = CMP.period;
+  if (G.cur >= G.list.length) G.cur = 0;
+  const g = CMP.my ? myGroup() : G.list[G.cur], list = g ? DATA.stocks.filter(s => g.codes.includes(s.code)) : [], p = CMP.period;
   const col = {}; list.forEach((s, i) => { col[s.code] = cmpColor(i); });
   const NA = s => s.kind === 'etf' ? '不適用' : null;
   // 欄位：名稱、取值、方向（1 越大越好、-1 越小越好、0 不比）、顯示、同業中位數的欄位、說明
@@ -1726,10 +1804,10 @@ function cmpPage() {
   const vis = list.filter(s => !CMP.hide.has(s.code));
   $('#app').innerHTML = `
     ${topNav('cmp')}
-    ${groupBar()}
-    ${list.length < 2 ? `<div class="gempty">${list.length ? '這個群組只有 1 檔，' : '這個群組還沒有股票，'}至少要 2 檔才能比較。再點一次上面的群組名稱，就能搜尋並勾選股票。</div>` : `
+    ${groupBar(true)}
+    ${list.length < 2 ? (g && g.my ? `<div class="gempty">${list.length ? '「我的持股」目前只有 1 檔，' : '「我的持股」還沒有股票，'}至少要 2 檔才能比較。到<a href="#my">「我的持股」</a>加入持股，這裡會自動帶入。</div>` : `<div class="gempty">${list.length ? '這個群組只有 1 檔，' : '這個群組還沒有股票，'}至少要 2 檔才能比較。再點一次上面的群組名稱，就能搜尋並勾選股票。</div>`) : `
     <div class="chartbox">
-      <div class="charttools"><h3>${esc(g.name)}　漲跌幅比較（起點＝100）</h3>
+      <div class="charttools"><h3>${esc(g.name)}　漲跌幅比較（起點＝100）${g.my ? '<span class="muted" style="font-size:12px;font-weight:400">　自動帶入「我的持股」</span>' : ''}</h3>
         <div class="seg" role="group" aria-label="期間">${Object.entries(CMP_P).map(([k, t]) => `<button data-p="${k}" aria-pressed="${k === p}">${t}</button>`).join('')}</div></div>
       <div class="cmpchart">${vis.length ? cmpChart(vis, p, col) : '<p class="nodata">全部都隱藏了，點下面的股票名稱顯示。</p>'}</div>
       <div class="clegend">${list.map(s => `<button type="button" data-tg="${s.code}" aria-pressed="${!CMP.hide.has(s.code)}"><b style="background:${col[s.code]}"></b>${s.kind === 'index' ? '加權指數' : s.code + ' ' + esc(s.name)}</button>`).join('')}
@@ -1739,7 +1817,7 @@ function cmpPage() {
     <div class="tbl-wrap cwrap"><table class="q cmpt"><thead><tr><th class="cfirst">股票</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
     <details class="cnotes"><summary>各欄說明</summary><dl>${cols.filter(c => c.tip).map(c => `<dt>${c.n}</dt><dd>${typeof c.tip === 'function' ? c.tip() : c.tip}</dd>`).join('')}</dl></details>
     <p class="src">點欄位名稱排序，再點一次反過來。「最佳」：財報類的欄位（殖利率、獲利、ROE、營收、毛利、負債比）只和同產業比，五年位置、離合理價、報酬、最大跌幅整個群組一起比；標了黃色警示（獲利衰退、基期低、股價大跌、資料不滿五年）的不列入最佳。目前倍數、本益比、評價、產業不分好壞。報酬和最大跌幅都含息。${SRC('各股')}${DIVH ? ` 含息資料：${esc(DIVH.source)}，${esc(DIVH.updated)} 更新。` : ' 含息資料：無資料（暫時用不含息的價格）。'}${FUND ? ` 營收、毛利率、負債比與同業中位數：${esc(FUND.source)}，${esc(FUND.updated)} 更新。` : ' 營收、毛利率、負債比：無資料。'}</p>`}`;
-  bindGroups();
+  bindGroups(true);
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { CMP.period = b.dataset.p; cmpPage(); });
   document.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const c = b.dataset.tg; CMP.hide.has(c) ? CMP.hide.delete(c) : CMP.hide.add(c); cmpPage(); });
   const cx = $('#cix'); if (cx) cx.onclick = () => { CMP.ix = !CMP.ix; cmpPage(); };
