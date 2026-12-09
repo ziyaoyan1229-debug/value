@@ -161,12 +161,25 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 .gbar .gadd,.gbar .gedit{flex:none}
 .gbar .gadd{width:34px;padding-inline:0;font-size:16px}
 .gbar .gadd:disabled{opacity:.4;cursor:default}
-.gwbar{align-items:center}.gwbar .gwheel{flex:1 1 auto;max-width:360px;margin:0}.gwbar .gedit{flex:none;white-space:nowrap}
+.gwbar{align-items:center;gap:10px}.gwbar .gwheel{flex:1 1 auto;max-width:360px;margin:0}
+.gwrap{flex:1 1 auto;min-width:0;max-width:400px;position:relative;display:flex;align-items:center;gap:6px}
+.gwrap .gwheel{flex:1 1 auto;min-width:0}
+.gexp{flex:none;width:36px;height:120px;padding:0;font-size:18px;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.gall{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / .35);padding:4px;display:grid;max-height:60vh;overflow:auto}
+.gall[hidden]{display:none}
+.gall button{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;gap:8px;align-items:center;font:inherit;font-size:15px;color:var(--ink);background:transparent;border:0;border-radius:7px;padding:10px 12px;cursor:pointer;text-align:left}
+.gall button:hover,.gall button[aria-selected=true]{background:var(--accent-soft)}
+.gall .wn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gall .ack{color:var(--accent,#4ea1ff);font-weight:700}
+.gside{flex:none;display:grid;gap:4px;width:76px}
+.gside .gtab{display:flex;align-items:center;justify-content:center;gap:5px;height:37px;padding:0 6px;font-size:13.5px;white-space:nowrap;width:100%;box-sizing:border-box}
+.gside .gi{font-size:15px;flex:none}
+.gside .gadd{width:100%}
+.gside .gtrash{color:var(--rich)}.gside .gtrash:disabled{color:var(--muted);opacity:.4;cursor:default}
 .schips.fit{justify-content:center;-webkit-mask-image:none;mask-image:none}
 .gloop .gpen{opacity:.6;font-size:.9em}
 .gloop .gtab{flex:none;width:120px;display:flex;align-items:center;justify-content:center;gap:4px;scroll-snap-align:center;white-space:nowrap;overflow:hidden;padding-inline:8px} /* 群組框一樣大，名字太長就截掉後面 */
 .gloop .gnm{min-width:0;overflow:hidden;text-overflow:ellipsis}.gloop .gct,.gloop .gpen{flex:none}
-@media (max-width:600px){.gloop .gtab .muted{display:none} .gloop .gtab{font-size:12.5px;width:92px;padding-inline:6px} .gbar .gedit{padding-inline:8px;font-size:12.5px}}
+@media (max-width:600px){.gloop .gtab .muted{display:none} .gloop .gtab{font-size:12.5px;width:92px;padding-inline:6px} .gside .gtab{font-size:13px}}
 .gtab{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;font-size:13.5px;cursor:pointer}
 .gtab[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--strong);font-weight:700}
 .gtab:hover{border-color:var(--accent)}
@@ -638,8 +651,15 @@ function topNav(on) {
 function groupBar(withMy) {
   const L = withMy ? [myGroup(), ...G.list] : G.list, cur = withMy ? (CMP.my ? 0 : G.cur + 1) : G.cur;
   const n = L.length, rows = (n > 1 ? [0, 1, 2, 3, 4] : [0]).map(() => L.map((g, i) => `<div class="wrow${i === cur ? ' on' : ''}${g.my ? ' wmy' : ''}" data-i="${i}" role="option" aria-selected="${i === cur}"><span class="wn">${g.my ? '★ ' : ''}${esc(g.name)}</span><span class="muted">${g.my ? '自動・' : ''}${g.codes.length} 檔</span></div>`).join('')).join('');
-  const add = `<button class="gtab gadd" type="button" id="g-add" aria-label="新增群組" title="${G.list.length < G_LIMIT ? '新增群組' : '最多十個群組'}"${G.list.length < G_LIMIT ? '' : ' disabled'}>＋</button>`;
-  return `<div class="gbar gwbar">${add}<div class="wheel gwheel" id="gwheel" role="listbox" aria-label="群組，上下滾動切換">${rows}</div><button class="gtab gedit" type="button" id="g-edit"${withMy && CMP.my ? ' title="我的持股要到「我的持股」頁修改"' : ''}>✎ 編輯</button></div>`;
+  // 左側一排三個按鈕：新增、編輯、刪除（垃圾桶）；右側是上下滾動的群組選單
+  const my = withMy && CMP.my, canDel = !my && G.list.length > 1;
+  const add = `<button class="gtab gadd" type="button" id="g-add" aria-label="新增群組" title="${G.list.length < G_LIMIT ? '新增群組' : '最多十個群組'}"${G.list.length < G_LIMIT ? '' : ' disabled'}><span class="gi" aria-hidden="true">＋</span>新增</button>`;
+  const edit = `<button class="gtab gedit" type="button" id="g-edit"${my ? ' title="我的持股要到「我的持股」頁修改"' : ' title="編輯這個群組"'}><span class="gi" aria-hidden="true">✎</span>編輯</button>`;
+  const trash = `<button class="gtab gtrash" type="button" id="g-trash" aria-label="刪除這個群組" title="${my ? '「我的持股」是自動產生的，不能刪除' : canDel ? '刪除這個群組' : '至少要留一個群組'}"${canDel ? '' : ' disabled'}><svg class="gi" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>刪除</button>`;
+  // 右邊的 ▾：展開完整的群組清單，點一個就切換
+  const open = `<button class="gtab gexp" type="button" id="g-exp" aria-expanded="false" aria-controls="g-all" aria-label="展開全部群組" title="展開全部群組">▾</button>`;
+  const all = `<div class="gall" id="g-all" role="listbox" aria-label="全部群組" hidden>${L.map((g, i) => `<button type="button" role="option" data-gi="${i}" aria-selected="${i === cur}"><span class="wn">${g.my ? '★ ' : ''}${esc(g.name)}</span><span class="muted">${g.my ? '自動・' : ''}${g.codes.length} 檔</span>${i === cur ? '<span class="ack">✓</span>' : ''}</button>`).join('')}</div>`;
+  return `<div class="gbar gwbar"><div class="gside">${add}${edit}${trash}</div><div class="gwrap"><div class="wheel gwheel" id="gwheel" role="listbox" aria-label="群組，上下滾動切換">${rows}</div>${open}${all}</div></div>`;
 }
 // 編輯群組：和「＋新增」一樣跳出一個視窗編輯，按「完成」或 ✕ 關掉回到原本的畫面
 function gOpenEdit() {
@@ -687,6 +707,17 @@ function bindGroups(withMy) {
   const sel = i => { if (withMy) { cmpSetMy(i === 0); if (i === 0) return; i--; } G.cur = i; };
   wheelBind($('#gwheel'), G.list.length + (withMy ? 1 : 0), withMy ? (CMP.my ? 0 : G.cur + 1) : G.cur, i => { sel(i); G.editing = false; G.q = ''; G.pick = null; const y = window.scrollY; mainView(); window.scrollTo(0, y); }, edit); // 點已選的群組＝到編輯群組頁
   $('#g-edit').onclick = edit;
+  const ex = $('#g-exp'), ga = $('#g-all');
+  if (ex && ga) {
+    const off = e => { if (!ga.contains(e.target) && e.target !== ex) setX(false); };
+    const setX = on => { ga.hidden = !on; ex.setAttribute('aria-expanded', on); ex.textContent = on ? '▴' : '▾'; if (on) setTimeout(() => document.addEventListener('click', off), 0); else document.removeEventListener('click', off); };
+    ex.onclick = () => setX(ga.hidden);
+    ga.querySelectorAll('[data-gi]').forEach(b => b.onclick = () => { setX(false); sel(+b.dataset.gi); G.editing = false; G.q = ''; G.pick = null; const y = window.scrollY; mainView(); window.scrollTo(0, y); });
+  }
+  const tr = $('#g-trash'); if (tr) tr.onclick = async () => { // 垃圾桶：刪除目前選的群組，要再按一次確定
+    if ((withMy && CMP.my) || G.list.length < 2) return; const g = G.list[G.cur]; if (!g) return;
+    if (!await gAsk({title: `確定刪除「${g.name}」？`, ok: '刪除', danger: true})) return;
+    G.list.splice(G.cur, 1); G.cur = 0; G.pick = null; saveGroups(); const y = window.scrollY; mainView(); window.scrollTo(0, y); };
   const add = $('#g-add'); if (add) add.onclick = async () => { // 先取名字，按確定才建立；新群組選取並置中，接著打開編輯加股票
     const name = await gAsk({title: '新增群組', value: `群組${G.list.length + 1}`}); if (!name || G.list.length >= G_LIMIT) return;
     G.list.push({name: name.slice(0, 12), codes: []}); G.cur = G.list.length - 1; G.pick = null; if (withMy) cmpSetMy(false); saveGroups(); gOpenEdit(); };
