@@ -1,10 +1,10 @@
-# 手動：印出幾個公開資料網址的內容，確認格式（不改任何檔案）
+# 手動：印出證交所 OpenAPI 資料集的欄位，確認格式（不改任何檔案）。只查 openapi.twse.com.tw／www.tpex.org.tw/openapi。
 name: probe
 on:
   workflow_dispatch:
     inputs:
       urls:
-        description: 網址，空白分隔
+        description: OpenAPI 資料集名稱或完整網址，空白分隔
         required: true
 jobs:
   probe:
@@ -12,6 +12,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: if echo "$URLS" | grep -q "^api:"; then python3 tools/probe_api.py ${URLS#api:}; else python3 tools/probe.py $URLS; fi
+      - run: python3 tools/probe_api.py $URLS
         env:
           URLS: ${{ inputs.urls }}
