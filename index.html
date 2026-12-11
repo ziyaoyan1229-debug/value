@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@800&family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
-/* 版面：上方站名列，首頁為股票清單；點進個股後分「河流圖與資訊」「本日建議」兩個分頁 */
-/* 看盤終端：預設深夜模式，右上角可切白天模式（data-mode="light"），紅漲綠跌，藍＝便宜、琥珀＝合理、紅＝昂貴 */
+/* 版面：上方站名列，首頁為股票清單；點進個股後分「河流圖與資訊」「評價摘要」兩個分頁 */
+/* 看盤終端：預設深夜模式，右上角可切白天模式（data-mode="light"），紅漲綠跌，藍＝低估、琥珀＝合理、紅＝高估 */
 :root{
   --bg:#0b0f14; --surface:#111821; --surface2:#16202b; --ink:#d9e2ec; --strong:#ffffff; --muted:#7d8b99; --line:#1f2a36;
   --accent:#4a9eea; --accent-soft:#16283a;
@@ -166,6 +166,20 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 .debate p{margin:2px 0 0}
 .srcs{margin-top:8px;font-size:13px}
 .srcs summary{cursor:pointer;color:var(--accent)}
+.legal-links{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 28px;font-size:14px}
+.legal-links a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.legal-links a:hover{color:var(--accent)}
+.legal .lgtabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.legal .lgtabs .gtab{text-decoration:none}
+.legal .lgtabs .gtab.on{background:var(--accent-soft);color:var(--strong);border-color:var(--accent)}
+.lgbody{font-size:16.5px;line-height:1.85;max-width:760px}
+.lgbody h2{margin:0 0 4px}
+.lgbody h3{margin:22px 0 6px;font-size:18px;color:var(--strong)}
+.lgbody h3.lg-one{color:var(--accent)}
+.lgbody ul,.lgbody ol{padding-left:1.4em;margin:6px 0}
+.lgbody li{margin:4px 0}
+.lgbody a{color:var(--accent)}
+.lgbody .disclaimer{margin-top:24px}
 .disclaimer{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);font-weight:700}
 .nodata{color:var(--muted);font-style:normal}
 .gbar{display:flex;gap:6px;align-items:center;padding-block:12px 4px;min-width:0}
@@ -436,6 +450,7 @@ dialog.ntf.small{width:min(360px,calc(100vw - 32px));margin:calc(env(safe-area-i
   </header>
   <main id="app"></main>
   <p class="disclaimer">這是研究參考，不是投資保證，請自己決定。</p>
+  <nav class="legal-links" aria-label="網站條款"><a href="#legal-disclaimer">免責聲明</a><a href="#legal-terms">使用條款</a><a href="#legal-privacy">隱私政策</a><a href="#legal-risk">風險提示</a></nav>
 </div>
 
 <script>
@@ -772,15 +787,15 @@ function home() {
     <div class="ticker">${closed ? '<span class="flat">未開盤</span>' : ''}${tick}</div>
     ${P ? `<div class="chartbox preview"><div class="charttools"><a class="pvname" href="#s${P.code}"><span class="muted num">${P.code}</span> ${P.name} <span class="muted">${MNAME[P.method]}河流圖 ›</span></a><span class="pill ${P.verdict.zone}">${P.verdict.zone}</span></div>
       <div class="chart pvchart" role="link" tabindex="0" aria-label="看${P.name}的詳細資料">${riverSVG(P, P.method)}</div></div>` : ''}
-    ${SHOW.length ? '' : `<div class="gempty">這個群組還沒有股票。按上面的「✎ 編輯」，就能搜尋並勾選股票。</div>`}<div class="tbl-wrap"${SHOW.length ? '' : ' hidden'}><table class="q"><thead><tr><th>股票</th><th>成交</th><th>漲跌</th><th>評價倍數</th><th>五年位置</th><th>參考買進</th><th>合理價</th><th>參考減碼</th><th>評價</th><th>近20日</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${SHOW.length ? '' : `<div class="gempty">這個群組還沒有股票。按上面的「✎ 編輯」，就能搜尋並勾選股票。</div>`}<div class="tbl-wrap"${SHOW.length ? '' : ' hidden'}><table class="q"><thead><tr><th>股票</th><th>成交</th><th>漲跌</th><th>評價倍數</th><th>五年位置</th><th>低估線</th><th>中位價</th><th>高估線</th><th>評價</th><th>近20日</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${SHOW.length ? exdivPanel(SHOW.map(s => s.code)) : ''}
     <div class="homegrid">
       ${briefs ? `<div class="panel2"><h4>今日重點　研究員 × 唱反調</h4>${briefs}</div>` : ''}
-      <div class="panel2"><h4>怎麼看</h4><p>拿現在的價格和它自己過去五年的評價倍數比：落在最低 1/4 是<b style="color:var(--cheap)">低估</b>，中間一半是<b style="color:var(--fair)">合理</b>，最高 1/4 是<b style="color:var(--rich)">高估</b>。點股票看河流圖和本日建議。</p></div>
+      <div class="panel2"><h4>怎麼看</h4><p>拿現在的價格和它自己過去五年的評價倍數比：落在最低 1/4 是<b style="color:var(--cheap)">低估</b>，中間一半是<b style="color:var(--fair)">合理</b>，最高 1/4 是<b style="color:var(--rich)">高估</b>。點股票看河流圖和評價摘要。</p></div>
     </div>
     <section class="method">
       <h3>計算方式</h3>
-      <p>一般公司用本益比；金融股，以及五年內曾經虧損或獲利起伏很大的公司（例如南亞、台塑、中鋼、南亞科、和泰車）用股價淨值比，因為這時淨值比較能代表價值。每股盈餘與每股淨值由證交所公布的「收盤價 ÷ 本益比」「收盤價 ÷ 股價淨值比」換算，每季取一次（一、四、七、十月底），共五年左右。河流帶的五條線是過去五年倍數的最低、25%、中位數、75%、最高值，乘上當時的每股盈餘或淨值。參考買進＝25% 倍數對應價，參考減碼＝75% 倍數對應價。股票清單依 2026 年 10 月台股各產業的大型上市公司挑選。ETF 沒有本益比和淨值比，改用本利比（價格 ÷ 近 12 個月配息，也就是殖利率倒過來），和它自己過去幾年比；加權指數用大盤本益比（全部上市股票市值 ÷ 盈餘，用證交所個股資料自己算，可以對照證交所月報），每月重算一次。</p>
+      <p>一般公司用本益比；金融股，以及五年內曾經虧損或獲利起伏很大的公司（例如南亞、台塑、中鋼、南亞科、和泰車）用股價淨值比，因為這時淨值比較能代表價值。每股盈餘與每股淨值由證交所公布的「收盤價 ÷ 本益比」「收盤價 ÷ 股價淨值比」換算，每季取一次（一、四、七、十月底），共五年左右。河流帶的五條線是過去五年倍數的最低、25%、中位數、75%、最高值，乘上當時的每股盈餘或淨值。低估線＝25% 倍數對應價，中位價＝中位數倍數對應價，高估線＝75% 倍數對應價。這些只是歷史位置，不是買賣價位。股票清單依 2026 年 10 月台股各產業的大型上市公司挑選。ETF 沒有本益比和淨值比，改用本利比（價格 ÷ 近 12 個月配息，也就是殖利率倒過來），和它自己過去幾年比；加權指數用大盤本益比（全部上市股票市值 ÷ 盈餘，用證交所個股資料自己算，可以對照證交所月報），每月重算一次。</p>
       <p>${SRC('各股')} 漲跌以成交價對前一交易日收盤計算，紅漲綠跌。</p>
     </section>`;
   bindGroups(); bindFind();
@@ -859,7 +874,7 @@ function riverPanel(s, key) {
   const m = s[key], v = s.verdict, snap = lastSnap(s);
   if (s.kind === 'etf') return etfPanel(s, key);
   if (s.kind === 'index') return indexPanel(s, key);
-  const keys = `<div class="keys"><span><b style="background:var(--band1)"></b>最低～25%（便宜）</span><span><b style="background:var(--band2)"></b>25%～中位數</span><span><b style="background:var(--band3)"></b>中位數～75%</span><span><b style="background:var(--band4)"></b>75%～最高（昂貴）</span><span><b style="background:var(--price);height:3px"></b>月均價</span><span><b style="background:var(--accent);border-radius:50%;width:10px"></b>最新股價</span></div>`;
+  const keys = `<div class="keys"><span><b style="background:var(--band1)"></b>最低～25%（低估）</span><span><b style="background:var(--band2)"></b>25%～中位數</span><span><b style="background:var(--band3)"></b>中位數～75%</span><span><b style="background:var(--band4)"></b>75%～最高（高估）</span><span><b style="background:var(--price);height:3px"></b>月均價</span><span><b style="background:var(--accent);border-radius:50%;width:10px"></b>最新股價</span></div>`;
   const facts = [
     ['最新股價', v ? fmt(v.price) : '無資料', v ? v.priceDate : ''],
     ['本益比', snap && snap.pe ? fmt(snap.pe) + ' 倍' : '無資料', snap ? snap.date : ''],
@@ -884,7 +899,7 @@ function riverPanel(s, key) {
 // ETF：本利比河流圖（股價 ÷ 近 12 個月配息，數字越高越貴；倒過來就是殖利率）
 function etfPanel(s, key) {
   const m = s[key], v = s.verdict, last = (s.dividends || []).slice(-1)[0];
-  const keys = `<div class="keys"><span><b style="background:var(--band1)"></b>最低～25%（便宜）</span><span><b style="background:var(--band2)"></b>25%～中位數</span><span><b style="background:var(--band3)"></b>中位數～75%</span><span><b style="background:var(--band4)"></b>75%～最高（昂貴）</span><span><b style="background:var(--price);height:3px"></b>月均價</span><span><b style="background:var(--accent);border-radius:50%;width:10px"></b>最新價格</span></div>`;
+  const keys = `<div class="keys"><span><b style="background:var(--band1)"></b>最低～25%（低估）</span><span><b style="background:var(--band2)"></b>25%～中位數</span><span><b style="background:var(--band3)"></b>中位數～75%</span><span><b style="background:var(--band4)"></b>75%～最高（高估）</span><span><b style="background:var(--price);height:3px"></b>月均價</span><span><b style="background:var(--accent);border-radius:50%;width:10px"></b>最新價格</span></div>`;
   const facts = [
     ['最新價格', v ? fmt(v.price) : '無資料', v ? v.priceDate : ''],
     ['近 12 個月配息', m ? fmt(m.current.dps, 2) + ' 元' : '無資料', '證交所除權息資料加總'],
@@ -900,13 +915,13 @@ function etfPanel(s, key) {
       <div class="tip" id="tip" hidden></div>
     </div>
     <div class="facts">${facts.map(f => `<div class="fact"><div class="lbl">${f[0]}</div><div class="v">${f[1]}</div><div class="lbl">${f[2]}</div></div>`).join('')}</div>
-    <p class="src">${SRC(s.code)} ETF 沒有本益比和淨值比，這裡用「本利比＝價格 ÷ 近 12 個月配息」，和過去幾年比貴不貴；本利比越低、殖利率越高越便宜。配息來自證交所除權除息計算結果表。${(s.notes || []).length ? esc(s.notes.join('；')) + '。' : ''}市值型 ETF（如 0050）配息少、會跟著成分股獲利變動，參考價值比高股息 ETF 低。</p>`;
+    <p class="src">${SRC(s.code)} ETF 沒有本益比和淨值比，這裡用「本利比＝價格 ÷ 近 12 個月配息」，和過去幾年比評價高低；本利比越低、殖利率越高，評價越低。配息來自證交所除權除息計算結果表。${(s.notes || []).length ? esc(s.notes.join('；')) + '。' : ''}市值型 ETF（如 0050）配息少、會跟著成分股獲利變動，參考價值比高股息 ETF 低。</p>`;
 }
 
 // 加權指數：大盤本益比河流圖（點數 ÷ 隱含每股盈餘；大盤本益比由證交所個股資料市值加權自算，下方對照證交所月報）
 function indexPanel(s, key) {
   const m = s[key], v = s.verdict, k = s.mkt || {}, ck = s.check || [];
-  const keys = `<div class="keys"><span><b style="background:var(--band1)"></b>最低～25%（便宜）</span><span><b style="background:var(--band2)"></b>25%～中位數</span><span><b style="background:var(--band3)"></b>中位數～75%</span><span><b style="background:var(--band4)"></b>75%～最高（昂貴）</span><span><b style="background:var(--price);height:3px"></b>月均點數</span></div>`;
+  const keys = `<div class="keys"><span><b style="background:var(--band1)"></b>最低～25%（低估）</span><span><b style="background:var(--band2)"></b>25%～中位數</span><span><b style="background:var(--band3)"></b>中位數～75%</span><span><b style="background:var(--band4)"></b>75%～最高（高估）</span><span><b style="background:var(--price);height:3px"></b>月均點數</span></div>`;
   const facts = [
     ['最新點數', v ? fmt(v.price) : '無資料', v ? v.priceDate : ''],
     ['大盤本益比', v && v.multiple ? fmt(v.multiple, 2) + ' 倍' : '無資料', '點數 ÷ 隱含每股盈餘'],
@@ -1049,7 +1064,7 @@ function briefHTML(b) {
   const row = (k, v) => `<div class="frow"><div class="fk">${k}</div><div>${v ? esc(v) : '<span class="nodata">無資料</span>'}</div></div>`;
   const lightCls = {'🟢': '低估', '🟡': '合理', '🔴': '高估'}[b.light] || '無資料';
   const f = b.factors || {};
-  return `<p class="lead"><span class="pill ${lightCls}">${esc(b.light || '')} ${esc(b.stance || '')}</span> ${esc(b.summary)}</p>
+  return `<p class="lead"><span class="pill ${lightCls}">${esc(b.light || '')} ${lightCls}</span> ${esc(b.summary)}</p>
     ${row('美股相關性', f.us)}${row('總經', f.macro)}${row('產業鏈消息', f.industry)}${row('專家看法', f.experts)}
     <div class="debate">
       <div><div class="fk" style="color:var(--cheap)">研究員（多方最強理由）</div><p>${esc(b.bull) || '無資料'}</p></div>
@@ -1069,12 +1084,12 @@ function todayPanel(s) {
   const chg20 = rec.length > 1 ? (rec[rec.length - 1].close / rec[0].close - 1) * 100 : null;
   const pts = [];
   pts.push(`${MNAME[s.method]}目前 ${fmt(v.multiple)} 倍，高於過去五年約 ${v.rank}% 的${s.method === 'pd' || s.kind === 'index' ? '月份' : '季度'}樣本，屬於「${v.zone}」：${ZONE_TEXT[v.zone]}。`);
-  pts.push(`以${BN(s)} ${fmt(v.base)}${U}換算，五年中位數倍數對應的合理價約 ${fmt(v.fair, 1)}${U}，現價${toFair >= 0 ? '低於' : '高於'}合理價 ${fmt(Math.abs(toFair), 1)}%。`);
-  if (v.zone === '低估') pts.push(`現價已在參考買進區（${fmt(v.buyBelow, 1)}${U}以下），保守做法是分批布局，不一次買足。`);
-  else if (v.zone === '合理') pts.push(`現價距參考買進區上緣 ${fmt(v.buyBelow, 1)}${U}還有 ${fmt(Math.abs(toBuy), 1)}% 的距離；想等便宜價的人可以在這附近分批等待。`);
-  else pts.push(`現價已超過參考減碼區下緣 ${fmt(v.sellAbove, 1)}${U}，不適合追高；已持有的人可考慮分批減碼或設好停利。`);
-  if (v.rank >= 90) pts.push(`倍數接近五年最高，通常代表市場預期獲利會大幅成長；如果之後財報的獲利真的跟上，河流帶會整體往上移，買進區也會跟著提高。`);
-  if (v.rank <= 10) pts.push(`倍數接近五年最低，要先確認是不是獲利前景轉差，便宜不一定代表會漲。`);
+  pts.push(`以${BN(s)} ${fmt(v.base)}${U}換算，五年中位數倍數對應的中位價約 ${fmt(v.fair, 1)}${U}，現價${toFair >= 0 ? '低於' : '高於'}中位價 ${fmt(Math.abs(toFair), 1)}%。`);
+  if (v.zone === '低估') pts.push(`現價在低估區（低估線 ${fmt(v.buyBelow, 1)}${U}以下），倍數比過去五年約 3/4 的時間低；要先確認獲利有沒有變差。`);
+  else if (v.zone === '合理') pts.push(`現價在合理區，距低估線 ${fmt(v.buyBelow, 1)}${U}還有 ${fmt(Math.abs(toBuy), 1)}% 的距離。`);
+  else pts.push(`現價在高估區（高估線 ${fmt(v.sellAbove, 1)}${U}以上），倍數比過去五年約 3/4 的時間高；要看之後的獲利能不能跟上。`);
+  if (v.rank >= 90) pts.push(`倍數接近五年最高，通常代表市場預期獲利會大幅成長；如果之後財報的獲利真的跟上，河流帶會整體往上移，各區的價位也會跟著提高。`);
+  if (v.rank <= 10) pts.push(`倍數接近五年最低，要先確認是不是獲利前景轉差，低估不一定代表會漲。`);
   if (chg20 != null) pts.push(`近 ${rec.length} 個交易日收盤${chg20 >= 0 ? '上漲' : '下跌'} ${fmt(Math.abs(chg20), 1)}%（${rec[0].date} 至 ${rec[rec.length - 1].date}）。`);
   if (s.yield != null) pts.push(s.kind === 'etf' ? `殖利率約 ${fmt(s.yield)}%（近 12 個月配息 ÷ 價格）。` : s.kind === 'index' ? `大盤殖利率 ${fmt(s.yield)}%（市值加權自算，${s.mkt.date}）。` : `殖利率 ${fmt(s.yield)}%（證交所，${lastSnap(s).date}）。`);
   const nx = exdivRows([s.code]).find(x => !x.past);
@@ -1085,11 +1100,11 @@ function todayPanel(s) {
   const closed = marketClosed(), b = LIVE.briefs[s.code];
   return `
     ${closed ? '<div class="banner">未開盤　以下價位依最後一個交易日的收盤價計算</div>' : ''}
-    <h3>參考進出場價位</h3>
+    <h3>五年評價區間</h3>
     <div class="zones">
-      ${zone('buy', '參考買進區', `${fmt(v.buyBelow, 1)} 以下`, v.zone === '低估')}
-      ${zone('mid', '合理區（續抱）', `${fmt(v.buyBelow, 1)} ～ ${fmt(v.sellAbove, 1)}`, v.zone === '合理')}
-      ${zone('sell', '參考減碼區', `${fmt(v.sellAbove, 1)} 以上`, v.zone === '高估')}
+      ${zone('buy', '低估區', `${fmt(v.buyBelow, 1)} 以下`, v.zone === '低估')}
+      ${zone('mid', '合理區', `${fmt(v.buyBelow, 1)} ～ ${fmt(v.sellAbove, 1)}`, v.zone === '合理')}
+      ${zone('sell', '高估區', `${fmt(v.sellAbove, 1)} 以上`, v.zone === '高估')}
     </div>
     <p class="src">價位 = ${BN(s)} ${fmt(v.base)}${U} × 過去五年${MNAME[s.method]}的 25% 值 ${fmt(m.quantiles.p25)} 倍 / 75% 值 ${fmt(m.quantiles.p75)} 倍。五年最低倍數對應 ${fmt(v.floor, 1)}${U}，最高倍數對應 ${fmt(v.ceiling, 1)}${U}。</p>
     <div class="today">
@@ -1119,19 +1134,19 @@ function stockContext(s) {
   if (v && s.method) {
     L.push(`【價格】最新 ${v.price}${U}（${v.priceDate}）。近 ${rec.length} 個交易日從 ${rec[0] ? rec[0].close : '無資料'} 到 ${rec.length ? rec[rec.length - 1].close : '無資料'}。`);
     L.push(`【估值】${MNAME[s.method]} ${v.multiple} 倍，高於過去五年約 ${v.rank}% 的${s.method === 'pd' || s.kind === 'index' ? '月份' : '季度'}樣本。五年最低/25%/中位數/75%/最高：${m.quantiles.min}/${m.quantiles.p25}/${m.quantiles.p50}/${m.quantiles.p75}/${m.quantiles.max} 倍。${BN(s)} ${fmt(v.base)} 元。`);
-    L.push(`【本站評價】${v.zone}。參考買進區 ${v.buyBelow}${U}以下，合理區 ${v.buyBelow}～${v.sellAbove}${U}（合理價 ${v.fair}），參考減碼區 ${v.sellAbove}${U}以上。`);
+    L.push(`【本站評價】${v.zone}。低估區 ${v.buyBelow}${U}以下（低估線），合理區 ${v.buyBelow}～${v.sellAbove}${U}（中位價 ${v.fair}），高估區 ${v.sellAbove}${U}以上（高估線）。`);
   }
   if (snap) L.push(`【其他】本益比 ${snap.pe ?? '無資料'}、股價淨值比 ${snap.pb ?? '無資料'}、殖利率 ${snap.yield ?? '無資料'}%（${snap.date}，財報 ${snap.report || '無資料'}）。`);
   if (b) {
     const f = b.factors || {};
-    L.push(`【今日重點 ${b.date}】${b.light} ${b.stance || ''}：${b.summary}`);
+    L.push(`【今日重點 ${b.date}】${b.light}：${b.summary}`);
     L.push(`美股相關性：${f.us || '無資料'}`, `總經：${f.macro || '無資料'}`, `產業鏈消息：${f.industry || '無資料'}`, `專家看法：${f.experts || '無資料'}`);
     L.push(`研究員（多方）：${b.bull || '無資料'}`, `唱反調（空方）：${b.bear || '無資料'}`, `綜合結論：${b.verdict || '無資料'}`, `要小心：${b.watch || '無資料'}`);
   }
   L.push('資料來源：臺灣證券交易所（股價、本益比、淨值比、殖利率）；今日重點引用的新聞與法人報告見本站。');
   return L.join('\n');
 }
-const ASK_RULES = '你是「Value 價值台股」網站的研究助手。下面是本站整理好的這檔股票資料，請以這些資料為主要依據回答使用者的問題。用繁體中文、白話短句回答，先講結論。只根據下面提供的資料和你確定的公開事實回答；不確定就說不確定，不准編造數字。採保守、長期持有的角度。不給明牌，不談槓桿、融資、期貨、選擇權。回答最後一行一定要寫：這是研究參考，不是投資保證，請自己決定。';
+const ASK_RULES = '你是「Value 價值台股」網站的研究助手。下面是本站整理好的這檔股票資料，請以這些資料為主要依據回答使用者的問題。用繁體中文、白話短句回答，先講結論。只根據下面提供的資料和你確定的公開事實回答；不確定就說不確定，不准編造數字。採保守、長期持有的角度。不要叫使用者買或賣，不給買賣價位或明牌，不談槓桿、融資、期貨、選擇權。回答最後一行一定要寫：這是研究參考，不是投資保證，請自己決定。';
 function askBox(s) {
   const mine = ASK.code === s.code;
   if (!AIS.some(a => a[0] === ASK.ai)) ASK.ai = AIS[0][0];
@@ -1150,8 +1165,8 @@ function askBox(s) {
     <div id="ask-out" class="askout"${mine && (ASK.text || ASK.err) ? '' : ' hidden'}>${mine ? (ASK.err ? `<span class="nodata">${esc(ASK.err)}</span>` : esc(ASK.text)) : ''}</div></div>`;
 }
 // 詢問視窗裡的常見問題（{n}＝股票名稱）；第一題是原本的預設問題
-const ASK_QS = ['{n}現在是該分批買、續抱、還是先觀察？請說明理由、要注意的風險，以及可以參考的進出場價位。',
-  '{n}現在的股價算貴還是便宜？和它過去五年的評價比起來在什麼位置？',
+const ASK_QS = ['{n}目前的評價在過去五年的什麼位置？主要的風險和值得觀察的指標是什麼？',
+  '{n}現在的評價算高還是低？和它過去五年比起來在什麼位置？',
   '{n}最近的獲利和營收狀況怎麼樣？有沒有變好或變差的跡象？',
   '持有{n}最需要注意哪些風險？什麼情況出現時要提高警覺？',
   '{n}的殖利率和配息穩不穩定？適不適合保守的長期存股？',
@@ -1244,7 +1259,7 @@ function detail(code, tab) {
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="t-river" aria-selected="${tab === 'river'}"${s.method ? '' : ' hidden'}>河流圖與資訊</button>
       <button class="tab" role="tab" id="t-k" aria-selected="${tab === 'k'}">K 線圖</button>
-      <button class="tab" role="tab" id="t-today" aria-selected="${tab === 'today'}"${s.method ? '' : ' hidden'}>本日建議</button>
+      <button class="tab" role="tab" id="t-today" aria-selected="${tab === 'today'}"${s.method ? '' : ' hidden'}>評價摘要</button>
       <button class="tab" role="tab" id="t-bt" aria-selected="${tab === 'bt'}"${s.method ? '' : ' hidden'}>回測</button>
     </div>
     <div class="panel" id="panel"></div>`;
@@ -1268,7 +1283,7 @@ function detail(code, tab) {
 }
 
 
-// 回測：每月固定投入同一筆錢，比較「便宜才買、貴了全賣」和「每月定期定額」。
+// 回測：每月固定投入同一筆錢，比較「低估才買、高估全賣」和「每月定期定額」。
 // 為了不偷看未來，每個月的低估／高估線只用「那個月以前」的倍數算（至少要 24 個月的歷史），所以前兩年只當暖身期，不交易
 const BT = {amt: 10000, warm: 24};
 function qtl(a, p) { const b = a.slice().sort((x, y) => x - y), i = (b.length - 1) * p, lo = Math.floor(i); return b[lo] + (b[Math.min(lo + 1, b.length - 1)] - b[lo]) * (i - lo); }
@@ -1320,16 +1335,16 @@ function btPanel(s) {
     <div class="bthead"><label>每月投入 <input id="bt-amt" type="number" inputmode="numeric" min="1000" step="1000" value="${BT.amt}"> 元</label>
       <span class="muted">${p[0].ym} 到 ${z.ym}${z.now ? '（本月用現價）' : ''}，共 ${p.length} 個月，投入本金 ${money(z.put)}</span></div>
     <div class="chartbox"><div class="btchart">${btChart(p)}</div>
-      <div class="btleg"><span><i style="background:var(--c1)"></i>便宜才買、貴了全賣</span><span><i style="background:var(--c2)"></i>每月定期定額</span><span><i class="dash"></i>投入本金</span><span><b style="color:var(--cheap)">▲</b> 買進　<b style="color:var(--rich)">▼</b> 賣出</span></div></div>
+      <div class="btleg"><span><i style="background:var(--c1)"></i>低估才買、高估全賣</span><span><i style="background:var(--c2)"></i>每月定期定額</span><span><i class="dash"></i>投入本金</span><span><b style="color:var(--cheap)">▲</b> 買進　<b style="color:var(--rich)">▼</b> 賣出</span></div></div>
     <div class="tbl-wrap"><table class="q bttbl"><thead><tr><th>做法</th><th>現在價值</th><th>報酬率</th><th>最大回落</th><th>說明</th></tr></thead><tbody>
-      ${row('便宜才買、貴了全賣', '--c1', z.V, r.ddV, `買 ${r.buys} 次、賣 ${r.sells} 次；${p.length - r.inMkt} 個月拿著現金${r.cash > 0 ? `，現在現金 ${money(r.cash)}` : ''}`)}
+      ${row('低估才買、高估全賣', '--c1', z.V, r.ddV, `買 ${r.buys} 次、賣 ${r.sells} 次；${p.length - r.inMkt} 個月拿著現金${r.cash > 0 ? `，現在現金 ${money(r.cash)}` : ''}`)}
       ${row('每月定期定額', '--c2', z.D, r.ddD, '每個月都買，從不賣')}
     </tbody></table></div>
-    <p class="btres">這段期間<b>${win ? '「便宜才買、貴了全賣」' : '「每月定期定額」'}</b>比較好，最後多了 ${money(Math.abs(z.V - z.D))}（兩種做法每月投入的錢一樣）。</p>
+    <p class="btres">這段期間<b>${win ? '「低估才買、高估全賣」' : '「每月定期定額」'}</b>比較好，最後多了 ${money(Math.abs(z.V - z.D))}（兩種做法每月投入的錢一樣）。</p>
     <div class="panel2 btwarn"><h4>這個回測的限制，請一定要看</h4><ul>
       <li>期間只有約 ${fmt(yrs, 1)} 年，前 ${BT.warm} 個月拿來算「當時的」低估／高估線所以不交易。時間太短，換一段期間結果可能完全相反，不代表未來。</li>
       <li>每月用當月平均價成交，實際上買不到剛好這個價；沒算手續費、證交稅和股利。沒算股利會讓長期持有的定期定額吃虧，拿著現金比較久的做法相對佔便宜。</li>
-      <li>「貴了全賣」對一路成長的公司很傷：賣掉後如果獲利繼續成長、股價繼續漲，就會一直等不到「便宜」再買回來。</li>
+      <li>「高估全賣」對一路成長的公司很傷：賣掉後如果獲利繼續成長、股價繼續漲，就會一直等不到「低估」再買回來。</li>
       <li>低估／高估線只用每個月以前的資料算（不偷看未來），所以和河流圖上用完整五年算的線不完全一樣。${MNAME[s.method]}的基準（${BN(s)}）來自證交所公布的資料，財報公布後才會更新。</li>
     </ul></div>
     <p class="muted small">${SRC(s.code)} 回測是用過去的價格模擬，不是投資建議，也不會幫你下單。</p>`;
@@ -1474,9 +1489,9 @@ function notifyScan() {
     const v = s.verdict; if (!v || !v.zone) return;
     const groups = ntGroupsOf(s.code); const date = String(v.priceDate).slice(0, 10), prev = NT.last[s.code];
     if (!groups.length) { NT.last[s.code] = {zone: v.zone, date}; return; }
-    if (!prev) { if (v.zone === '低估' && NT.cfg.buy) ntPush(s, groups, 'buy', `目前在參考買進區（${fmt(v.buyBelow, 1)} 元以下），現價 ${fmt(v.price, dp(v.price))}`, date); }
+    if (!prev) { if (v.zone === '低估' && NT.cfg.buy) ntPush(s, groups, 'buy', `目前在低估區（低估線 ${fmt(v.buyBelow, 1)} 元以下），現價 ${fmt(v.price, dp(v.price))}`, date); }
     else if (date > prev.date) {
-      if (v.zone !== prev.zone && v.zone === '低估' && NT.cfg.buy) ntPush(s, groups, 'buy', `進入參考買進區：收盤 ${fmt(v.price, dp(v.price))}，低於 ${fmt(v.buyBelow, 1)} 元`, date);
+      if (v.zone !== prev.zone && v.zone === '低估' && NT.cfg.buy) ntPush(s, groups, 'buy', `進入低估區：收盤 ${fmt(v.price, dp(v.price))}，低於 ${fmt(v.buyBelow, 1)} 元`, date);
       if (v.zone !== prev.zone && v.zone === '高估' && NT.cfg.over) ntPush(s, groups, 'over', `進入高估區：收盤 ${fmt(v.price, dp(v.price))}，高於 ${fmt(v.sellAbove, 1)} 元`, date);
       const c = chgOf(s);
       if (c != null && Math.abs(c) >= 9.5 && NT.cfg[c > 0 ? 'limit' : 'limitdn']) ntPush(s, groups, c > 0 ? 'limit' : 'limitdn', `收盤${c > 0 ? '漲停' : '跌停'}，${c > 0 ? '+' : ''}${fmt(c, 2)}%，收盤 ${fmt(v.price, dp(v.price))}`, date);
@@ -1495,7 +1510,7 @@ function ntRender() {
   const set = `${accFieldset()}<fieldset><legend>網站</legend><button class="gtab" type="button" id="ntreload">↻ 重新整理（抓最新資料）</button></fieldset>
     <h4 class="sec">通知</h4>
     <fieldset><legend>通知哪些群組</legend>${gs}</fieldset>
-    <fieldset><legend>通知類型</legend>${ck('buy', '進入參考買進區')}${ck('over', '進入高估區')}${ck('limit', '收盤漲停')}${ck('limitdn', '收盤跌停')}${ck('move', '單日漲跌超過 5%')}${dev('盤中即時漲停')}${dev('開盤提醒')}</fieldset>
+    <fieldset><legend>通知類型</legend>${ck('buy', '進入低估區')}${ck('over', '進入高估區')}${ck('limit', '收盤漲停')}${ck('limitdn', '收盤跌停')}${ck('move', '單日漲跌超過 5%')}${dev('盤中即時漲停')}${dev('開盤提醒')}</fieldset>
     <fieldset><legend>手機推播</legend>${ck('push', '網站關著也推播到這台手機／電腦')}<p class="note" id="ntpushnote">${esc(NT.pushNote || '每天收盤後（約 17:10）資料更新時推送。iPhone 要先把網站加到主畫面，並從主畫面打開才能開啟。')}</p></fieldset>`;
   d.innerHTML = `<div class="hd"><h3>設定</h3><div class="tabs"><button class="gtab" type="button" data-close aria-label="關閉">✕</button></div></div>
     <div class="body">${set}</div>`;
@@ -1804,8 +1819,8 @@ function cmpPage() {
   const gmP = s => fd(s).gmPeriod, gmNote = s => gmP(s) && FUND && FUND.period && gmP(s) !== FUND.period ? gmP(s).replace(/^\d+ 年/, '').replace('累計', '') : null;
   const cols = [
     {k: 'mult', n: '目前倍數', f: s => s.verdict && s.verdict.multiple, d: 0, show: (v, s) => `${fmt(v, 1)} <span class="muted">${MLAB[s.method] || ''}</span>`, tip: '河流圖用的評價倍數：本益比（PE）、淨值比（PB）或 ETF 的本利比。三種倍數不能互相比，所以這欄不分好壞'},
-    {k: 'rank', n: '五年位置', f: s => s.verdict && s.verdict.rank, d: -1, scope: 'all', show: v => v + '%', warn: s => { const e = cmpEpsYoY(s); return e != null && e < 0 ? '獲利衰退' : short(s); }, tip: '目前倍數高過過去五年多少比例的樣本，越低越便宜。獲利正在衰退的不列入最佳（便宜可能是因為獲利變差）；資料不到 4.5 年的標出年數'},
-    {k: 'fair', n: '離合理價', f: s => s.verdict && s.verdict.fair ? (s.verdict.fair / s.verdict.price - 1) * 100 : null, d: 1, scope: 'all', show: pct1, warn: s => { const e = cmpEpsYoY(s); return e != null && e < 0 ? '獲利衰退' : null; }, tip: '合理價＝五年中位數倍數對應的價格；正數＝現價低於合理價，負數＝已超過。獲利衰退的不列入最佳'},
+    {k: 'rank', n: '五年位置', f: s => s.verdict && s.verdict.rank, d: -1, scope: 'all', show: v => v + '%', warn: s => { const e = cmpEpsYoY(s); return e != null && e < 0 ? '獲利衰退' : short(s); }, tip: '目前倍數高過過去五年多少比例的樣本，越低代表評價越低。獲利正在衰退的不列入最佳（評價低可能是因為獲利變差）；資料不到 4.5 年的標出年數'},
+    {k: 'fair', n: '離中位價', f: s => s.verdict && s.verdict.fair ? (s.verdict.fair / s.verdict.price - 1) * 100 : null, d: 1, scope: 'all', show: pct1, warn: s => { const e = cmpEpsYoY(s); return e != null && e < 0 ? '獲利衰退' : null; }, tip: '中位價＝五年中位數倍數對應的價格；正數＝現價低於中位價，負數＝已超過。獲利衰退的不列入最佳'},
     {k: 'zone', n: '評價', f: s => s.verdict && s.verdict.zone, d: 0, show: v => `<span class="zt ${v}">${v}</span>`, sort: s => ({低估: 0, 合理: 1, 高估: 2})[s.verdict && s.verdict.zone] ?? 9},
     {k: 'yield', n: '殖利率', f: s => s.yield, d: 1, scope: 'ind', show: v => fmt(v) + '%', pk: 'yield', warn: s => { const r = cmpReturn(s, '1y'); return r != null && r < -20 ? '股價大跌' : null; }, tip: '個股為證交所公布；ETF 為近 12 個月配息 ÷ 價格；大盤為市值加權。只和同產業比；一年內跌超過 20% 的不列入最佳（殖利率高可能只是股價跌）'},
     {k: 'eps', n: '獲利年增', f: cmpEpsYoY, d: 1, scope: 'ind', show: pct1, na: NA, warn: (s, v) => v > 100 ? '基期低' : null, tip: '近四季每股盈餘和一年前比（大盤用隱含每股盈餘）。超過 +100% 多半是去年太差，標「基期低」不列入最佳；去年虧損的算不出來'},
@@ -1857,7 +1872,7 @@ function cmpPage() {
     </div>
     <div class="tbl-wrap cwrap"><table class="q cmpt"><thead><tr><th class="cfirst">股票</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
     <details class="cnotes"><summary>各欄說明</summary><dl>${cols.filter(c => c.tip).map(c => `<dt>${c.n}</dt><dd>${typeof c.tip === 'function' ? c.tip() : c.tip}</dd>`).join('')}</dl></details>
-    <p class="src">點欄位名稱排序，再點一次反過來。「最佳」：財報類的欄位（殖利率、獲利、ROE、營收、毛利、負債比）只和同產業比，五年位置、離合理價、報酬、最大跌幅整個群組一起比；標了黃色警示（獲利衰退、基期低、股價大跌、資料不滿五年）的不列入最佳。目前倍數、本益比、評價、產業不分好壞。報酬和最大跌幅都含息。${SRC('各股')}${DIVH ? ` 含息資料：${esc(DIVH.source)}，${esc(DIVH.updated)} 更新。` : ' 含息資料：無資料（暫時用不含息的價格）。'}${FUND ? ` 營收、毛利率、負債比與同業中位數：${esc(FUND.source)}，${esc(FUND.updated)} 更新。` : ' 營收、毛利率、負債比：無資料。'}</p>`}`;
+    <p class="src">點欄位名稱排序，再點一次反過來。「最佳」：財報類的欄位（殖利率、獲利、ROE、營收、毛利、負債比）只和同產業比，五年位置、離中位價、報酬、最大跌幅整個群組一起比；標了黃色警示（獲利衰退、基期低、股價大跌、資料不滿五年）的不列入最佳。目前倍數、本益比、評價、產業不分好壞。報酬和最大跌幅都含息。${SRC('各股')}${DIVH ? ` 含息資料：${esc(DIVH.source)}，${esc(DIVH.updated)} 更新。` : ' 含息資料：無資料（暫時用不含息的價格）。'}${FUND ? ` 營收、毛利率、負債比與同業中位數：${esc(FUND.source)}，${esc(FUND.updated)} 更新。` : ' 營收、毛利率、負債比：無資料。'}</p>`}`;
   bindGroups(true);
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { CMP.period = b.dataset.p; cmpPage(); });
   document.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const c = b.dataset.tg; CMP.hide.has(c) ? CMP.hide.delete(c) : CMP.hide.add(c); cmpPage(); });
@@ -1867,13 +1882,24 @@ function cmpPage() {
 // 首頁和比較頁共用群組列：切換、編輯群組之後重畫目前這一頁
 function mainView() { const nd = univNeeded(); if (nd.length) univEnsure(nd).then(ok => { if (ok) mainView(); }); if (/^#cmp/.test(location.hash)) cmpPage(); else if (/^#my/.test(location.hash)) myPage(); else if (/^#calc/.test(location.hash)) calcPage(); else home(); }
 
+// 免責聲明、使用條款、隱私政策、風險提示：內容來自共享資料夾 價值台股/條款/*.md（改 .md 後重跑 legal.py）
+const LEGAL = {"disclaimer": {"t": "免責聲明", "h": "<p class=\"muted small\">生效日期：2026 年 12 月 11 日</p><h3 class=\"lg-one\">一句話說明</h3><p>這個網站只是幫你整理資料、做研究參考，不是投資建議，也不保證會賺錢。買不買、賣不賣，都由你自己決定。</p><h3>本站是什麼</h3><ul><li>「Value 價值台股」是個人製作的免費研究工具，把公開的股價、本益比、淨值比、殖利率等資料整理成圖表。</li><li>本站不是證券投資顧問公司，也沒有經過金管會核准提供投資建議。</li><li>本站不幫任何人下單，不連接券商或銀行，不經手任何人的錢。</li></ul><h3>「低估」「合理」「高估」是什麼意思</h3><ul><li>河流圖上的「低估」「合理」「高估」，只是拿現在的倍數和這檔股票過去五年的倍數比較，看它落在哪個位置。</li><li>「低估線」「中位價」「高估線」，是過去五年倍數的 25%、中位數、75% 乘上現在的每股盈餘（或淨值、配息）算出來的價格；低於低估線叫「低估區」，高於高估線叫「高估區」，中間叫「合理區」。這些只代表歷史位置，不是買進或賣出的價位。</li><li>「今日重點」和收盤後通知裡的綠、黃、紅燈與「進入低估區／高估區」，也只是位置的描述，不是叫你買或賣。</li><li>本站免費，不收會員費、不放廣告、不收贊助，也不從券商或任何人拿回饋。本站不提供個別的投資建議。</li><li>過去的區間不代表未來一定會回到那裡。公司的獲利改變，合理的價位也會跟著改變。</li></ul><h3>資料可能有錯或延遲</h3><ul><li>資料主要來自臺灣證券交易所、證券櫃檯買賣中心，以及新聞、法人報告等公開來源，每個數字都盡量附上來源。</li><li>資料可能延遲、缺漏或抄錯。抓不到的資料，網站會寫「無資料」，不會自己編數字。</li><li>盤中即時價可能比實際成交慢幾十秒到幾分鐘。重要的決定請以券商下單畫面和官方公告為準。</li></ul><h3>「問 AI」的回答</h3><ul><li>按「問 AI」會把本站整理好的這檔股票資料，交給你選的 AI 服務（Claude、ChatGPT、Gemini、Grok、DeepSeek）回答。</li><li>AI 的回答可能有錯，也可能和本站的燈號不同。那些回答不代表本站的看法。</li></ul><h3>責任範圍</h3><ul><li>你根據本站內容做的任何投資決定，結果由你自己負責。本站和製作者不負責因此產生的任何損失。</li><li>網站可能因為維修、資料來源停止服務或其他原因暫停，恕不另行通知。</li></ul><p class=\"disclaimer\">這是研究參考，不是投資保證，請自己決定。</p>"}, "terms": {"t": "使用條款", "h": "<p class=\"muted small\">生效日期：2026 年 12 月 11 日</p><h3 class=\"lg-one\">一句話說明</h3><p>使用本站，就表示你同意下面這些規則：網站免費、只做研究參考、你自己做決定、不要拿來做壞事。</p><h3>一、服務內容</h3><ul><li>本站免費提供台股的股價、評價區間（河流圖）、K 線、除權息行事曆、個股比較、回測、存股試算、「我的持股」記帳、收盤後通知、「問 AI」，以及可自由選擇的 Google 登入（把設定存到雲端）。</li><li>本站只提供研究參考，不提供下單、代操、借錢買股、融資融券、期貨或選擇權等任何服務。</li><li>功能、資料範圍和畫面可能隨時調整、增加或停止。</li></ul><h3>二、你使用本站時要注意</h3><ul><li>投資決定由你自己做。請先讀過<a href=\"#legal-disclaimer\">〈免責聲明〉</a>和<a href=\"#legal-risk\">〈風險提示〉</a>。</li><li>「我的持股」和「存股試算」裡的數字是你自己輸入的，請自己確認是否正確。網站算出的損益和試算結果只是估計，實際金額以券商對帳單為準。</li><li>請不要用程式大量抓取本站或本站的即時價服務，也不要試圖攻擊、癱瘓或破解網站。</li><li>請不要把本站的內容包裝成付費的投資建議或「明牌」轉賣給別人。</li></ul><h3>三、資料與內容的來源</h3><ul><li>股價、本益比、淨值比、殖利率、除權息等資料，版權屬於臺灣證券交易所、證券櫃檯買賣中心等原始提供者。</li><li>新聞和法人報告的內容屬於原作者，本站只引用重點並附上原文連結。</li><li>本站自己做的圖表和文字，歡迎個人分享，請註明出處。</li></ul><h3>四、第三方服務</h3><p>本站會用到一些別人的服務，例如 GitHub（放網站）、Cloudflare（即時價和推播）、Google 字型，以及你在「問 AI」選的 AI 服務。使用這些服務時，也要遵守它們各自的規則。</p><h3>五、服務中斷</h3><p>網站可能因為維修、資料來源改版、免費主機額度用完或其他原因，暫時無法使用或資料沒有更新。本站會盡量修好，但不保證隨時都能用。</p><h3>六、條款修改</h3><p>本條款可能修改。修改後會更新上方的生效日期，修改後繼續使用本站，就表示你同意新的條款。</p><h3>七、聯絡我們</h3><p>有問題或發現資料錯誤，可以寄信到smith.john9148@gmail.com，或到本站的 GitHub 專案頁留言：<a href=\"https://github.com/ziyaoyan1229-debug/value/issues\" target=\"_blank\" rel=\"noopener\">github.com/ziyaoyan1229-debug/value/issues</a>，也可以直接告訴介紹你使用本站的人。</p><p class=\"disclaimer\">這是研究參考，不是投資保證，請自己決定。</p>"}, "privacy": {"t": "隱私政策", "h": "<p class=\"muted small\">生效日期：2026 年 12 月 11 日</p><h3 class=\"lg-one\">一句話說明</h3><p>你的持股、群組和設定，平常只存在你自己這台手機或電腦裡；只有你選擇用 Google 登入，才會存到雲端讓你換裝置也能用。本站不要你的電話或身分證，也不碰任何帳號密碼。</p><h3>一、存在你這台裝置上的資料</h3><p>下面這些資料只存在你瀏覽器裡（技術上叫「本機儲存空間」），本站的伺服器拿不到：</p><ul><li>我的持股：你輸入的股票、股數、平均成本。</li><li>自選群組：你建立的群組和裡面的股票。</li><li>存股試算：你填的每月投入、年數、殖利率。</li><li>通知設定和最近 100 則通知紀錄。</li><li>外觀設定：深夜或白天模式、大字模式。</li><li>K 線暫存：為了下次打開比較快，暫時存起來的日 K 資料。</li></ul><p>換手機、換瀏覽器，或清除瀏覽器資料，這些資料就會不見。沒有登入 Google 時本站沒有備份，請自己留意；登入的話請看下方第三節。</p><h3>二、什麼時候資料會離開你的裝置</h3><ol><li>開啟手機推播時：會把「推播通道代碼」（瀏覽器產生的一串亂碼，用來把通知送到你的裝置）、你要追蹤的股票代號、要收哪幾種通知，以及登記時間，存在本站放在 Cloudflare 的推播伺服器。不包含你的姓名、持股股數或成本。關閉推播，或這個通道失效時，這筆資料就會刪除。</li><li>看盤中即時價和 5 分 K 時：網頁會把股票代號送到本站的 Cloudflare 伺服器，由它去向證交所和 Yahoo 查價。查到的價格只在記憶體裡暫放一下讓大家共用，不會寫下來，也不記錄是誰查的。</li><li>看日 K 時：你的瀏覽器會直接向臺灣證券交易所網站抓資料。</li><li>按「問 AI」時：會把這檔股票的公開資料和問題，交給你選的 AI 服務（Claude、ChatGPT、Grok 會開新視窗帶入問題；Gemini、DeepSeek 會先複製到剪貼簿，讓你自己貼上）。送出的內容不包含你的持股和成本。之後的對話依那家 AI 公司的隱私政策處理。</li><li>在 Claude 網站裡打開本站時：你的自選群組會存進 Claude 的網頁資料庫，綁在你的 Claude 帳號下，讓你換裝置也看得到。</li></ol><h3>三、Google 登入（如果你選擇使用）</h3><ul><li>登入是自由選擇，不登入也可以使用全部功能。開場動畫後和「設定」裡都有登入按鈕；按「訪客登入」就不登入直接使用，之後開場也不會再問。</li><li>登入只是為了把你的自選群組、我的持股、存股試算、通知設定和外觀設定（深夜或白天、大字模式）存到雲端，讓你換手機或電腦也能接著用。K 線暫存和通知紀錄不會上傳。</li><li>登入時，Google 只會給本站你的帳號編號、名字、電子郵件和大頭貼（權限只有「基本資料」和「電子郵件」）。本站拿不到你的 Google 密碼，也不能讀你的信件、雲端硬碟或通訊錄。</li><li>雲端資料存在本站放在 Cloudflare 的伺服器，只用 Google 帳號編號當作索引，名字、電子郵件和大頭貼不會存在伺服器上，只顯示在你自己的畫面。</li><li>登入後你的瀏覽器會收到一張本站簽發的登入憑證，有效 180 天，存在這台裝置；只有帶著這張憑證才能讀寫你的雲端資料，所以只有你本人看得到。本站不會賣給、也不會分享給任何人。</li><li>登入後每次修改，大約 1.5 秒後會自動存到雲端；在別台裝置打開網站時，會拿雲端的版本來用。</li><li>你可以隨時在「設定」裡登出，或按「刪除雲端資料並登出」，伺服器上你的資料會立刻刪掉。</li></ul><h3>四、別的公司可能看到的連線資訊</h3><ul><li>網站放在 GitHub Pages，字型來自 Google 字型，即時價和推播服務放在 Cloudflare。你連到這些服務時，它們可能依自己的規定，記錄你的連線資訊（例如 IP 位址、瀏覽器種類）。</li><li>本站沒有放廣告，沒有放追蹤或流量統計程式，也沒有使用追蹤用的 Cookie。</li></ul><h3>五、本站絕對不做的事</h3><ul><li>不要你的身分證字號、銀行帳號、券商帳號或任何密碼。</li><li>不連接券商或銀行，不幫你下單。</li><li>不賣或分享你的資料給別人。</li><li>如果有人假冒本站跟你要密碼或錢，請不要理會，那一定是詐騙。</li></ul><h3>六、如何刪除你的資料</h3><ul><li>本機資料：在瀏覽器設定裡清除這個網站的資料就會全部刪除；只想刪持股，在「我的持股」裡一筆一筆刪掉即可。</li><li>推播資料：在設定裡關閉「手機推播」。</li><li>雲端資料（有用 Google 登入時）：在設定裡按「刪除雲端資料並登出」，會立刻刪除。</li></ul><h3>七、個人資料保護法告知事項（只有使用 Google 登入時才適用）</h3><p>依個人資料保護法第 8 條，告知你以下事項：</p><ul><li>蒐集者：Jonathan Yan（「Value 價值台股」製作者）。聯絡方式：smith.john9148@gmail.com。</li><li>蒐集目的：提供雲端同步服務，讓你換裝置也能用自己的設定和持股紀錄。</li><li>個人資料類別：Google 帳號編號（存在伺服器當索引）；姓名、電子郵件、大頭貼（只在你的畫面顯示，不存在伺服器）；你自己輸入的自選群組、持股、存股試算、通知與外觀設定。</li><li>利用期間：從你登入開始，到你按「刪除雲端資料並登出」為止；登入憑證有效 180 天。</li><li>利用地區：資料存在 Cloudflare 的伺服器，可能位在臺灣以外的地區。</li><li>利用對象與方式：只有本站自己用來同步你的資料，不提供給任何其他人，不拿來做行銷或廣告。</li><li>你的權利：你可以隨時向我們請求查詢或閱覽、製給複製本、補充或更正、停止蒐集處理利用、刪除你的資料。大部分可以在「設定」裡自己完成；其他請寄信到上面的聯絡信箱。</li><li>不提供的影響：不登入也能使用全部功能，只是資料不會同步到別的裝置。</li></ul><h3>八、政策修改與聯絡我們</h3><p>本政策修改時會更新生效日期。有任何問題，可以寄信到smith.john9148@gmail.com，或到 <a href=\"https://github.com/ziyaoyan1229-debug/value/issues\" target=\"_blank\" rel=\"noopener\">github.com/ziyaoyan1229-debug/value/issues</a> 留言，也可以直接告訴介紹你使用本站的人。</p><p class=\"disclaimer\">這是研究參考，不是投資保證，請自己決定。</p>"}, "risk": {"t": "風險提示", "h": "<p class=\"muted small\">生效日期：2026 年 12 月 11 日</p><h3 class=\"lg-one\">一句話說明</h3><p>買股票有可能賠錢，甚至賠掉一大部分本金。請只用短期內用不到的閒錢，分批慢慢來。</p><h3>一、股票本來就會漲也會跌</h3><ul><li>股價每天都會變動，單日最多可以漲跌 10%。遇到金融海嘯、疫情這類大事，好公司的股價也可能一年跌掉三到五成。</li><li>已經下跌的股票，可能還會再跌。「低估」之後還可能跌更多。</li></ul><h3>二、過去不代表未來</h3><ul><li>河流圖的「低估、合理、高估」，是拿過去五年的本益比或淨值比來比較。如果公司的生意變好或變差，過去的區間就不一定準。</li><li>回測和存股試算都是用過去的資料或你假設的數字計算，未來的報酬可能高很多，也可能低很多。</li></ul><h3>三、股利不是保證的</h3><ul><li>公司賺得少或要投資，股利可能減少，甚至不發。</li><li>殖利率高，有時是因為股價跌很多，不一定是好事。</li><li>ETF 的配息也會變動，有時配的是本金，不是賺來的錢。</li></ul><h3>四、資料和通知可能出錯</h3><ul><li>資料可能延遲、缺漏或有錯。重要決定前，請看官方公告和券商畫面。</li><li>收盤後的推播可能晚到或沒收到，不要只靠通知決定買賣。</li><li>「今日重點」和「問 AI」是整理公開資訊的結果，可能漏掉重要消息，也可能判斷錯誤。</li></ul><h3>五、集中在少數股票的風險</h3><ul><li>錢集中在一兩檔股票或同一個產業（例如都是半導體），一出事就會一起跌。</li><li>分散在不同產業，或用市值型 ETF，可以降低單一公司出事的影響。</li></ul><h3>六、保守投資的提醒</h3><ul><li>先留好半年到一年的生活費和醫療費，再拿閒錢投資。</li><li>不要借錢買股票，不要拿房子去貸款買股票。</li><li>分批買，不要一次全部買進。</li><li>不要相信「保證獲利」「內線明牌」「帶你操作」，這些常常是詐騙。</li><li>看不懂的商品就不要買。</li></ul><h3>七、遇到詐騙怎麼辦</h3><p>本站不會打電話、傳訊息或加 LINE 叫你投資或匯款。接到可疑的投資邀請，請撥 165 反詐騙專線查證。</p><p class=\"disclaimer\">這是研究參考，不是投資保證，請自己決定。</p>"}};
+function legalPage(k) {
+  if (!LEGAL[k]) k = 'disclaimer';
+  const d = LEGAL[k];
+  $('#app').innerHTML = `<div class="legal"><p><a href="#home">← 回首頁</a></p>
+    <div class="lgtabs" role="tablist">${Object.entries(LEGAL).map(([id, x]) => `<a class="gtab${id === k ? ' on' : ''}" href="#legal-${id}" role="tab" aria-selected="${id === k}">${x.t}</a>`).join('')}</div>
+    <article class="box lgbody"><h2>${d.t}</h2>${d.h}</article></div>`;
+  document.title = d.t + '｜Value 價值台股';
+}
 function route(keepScroll) {
   if (!DATA) { $('#app').innerHTML = '<p class="nodata">無資料</p>'; return; }
   const need = univNeeded();
   if (need.length) univEnsure(need).then(ok => { if (ok) route(true); else if (/^#s\d{4}/.test(location.hash) && !DATA.stocks.some(s => '#s' + s.code === location.hash.slice(0, 6))) $('#app').innerHTML = `<p class="nodata">找不到這檔股票的資料（無資料）。<a href="#home">回首頁</a></p>`; });
   const h = location.hash.slice(1), m = h.match(/^s([0-9A-Z]{4,6})(?:-(today|k|bt))?$/);
   const y = window.scrollY;
-  if (m) detail(m[1], m[2] || 'river'); else if (/^cmp\b/.test(h)) cmpPage(); else if (/^my\b/.test(h)) myPage(); else if (/^calc\b/.test(h)) calcPage(); else home();
+  if (m) detail(m[1], m[2] || 'river'); else if (/^cmp\b/.test(h)) cmpPage(); else if (/^my\b/.test(h)) myPage(); else if (/^calc\b/.test(h)) calcPage(); else if (/^legal-/.test(h)) legalPage(h.slice(6)); else home();
+  if (!/^legal-/.test(h)) document.title = 'Value 價值台股';
   window.scrollTo(0, keepScroll ? y : 0);
   const toEnd = () => document.querySelectorAll('.chart').forEach(c => { c.scrollLeft = c.scrollWidth; }); // 圖表預設停在最新的時間
   toEnd(); requestAnimationFrame(toEnd);
