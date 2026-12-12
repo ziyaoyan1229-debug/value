@@ -66,18 +66,21 @@ def exdiv(live, new, today):
 
 
 def daily(live, inp):
+    """date＝OpenAPI 資料本身的交易日（可能是昨天：排程隔天清晨才跑）。比上次處理過的日期新才更新。"""
     today, date = inp["today"], inp.get("date")
-    early = date != today and datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).hour < 14
-    if not early:  # 收盤前手動跑、還沒資料，不要把今天標成休市
-        live["market"] = {"date": today, "open": bool(date) and date == today}
+    if date == today:
+        live["market"] = {"date": today, "open": True}
     if inp.get("exdiv") is not None:
         exdiv(live, inp["exdiv"], today)
-    if inp.get("base"):  # 個股比較：1／3／5 年前那天的收盤價
+    if inp.get("base") is not None:  # 個股比較：1／3／5 年前那天的收盤價（本站資料不夠的期間就不放，網頁改用月均價）
         live["base"] = {k: {"date": v["date"], "closes": {c: num(x) for c, x in v["closes"].items() if num(x)}} for k, v in inp["base"].items()}
     if inp.get("tr"):  # 加權報酬指數（含息）最近的每日值
-        live["tr"] = {"source": "臺灣證券交易所 發行量加權股價報酬指數", "daily": [[d, num(v)] for d, v in inp["tr"] if num(v)]}
-    if not date or date != today:
-        return "休市或證交所還沒有今天的資料，只更新開盤狀態"
+        live["tr"] = {"source": "臺灣證券交易所 OpenAPI 發行量加權股價報酬指數（MFI94U）", "daily": [[d, num(v)] for d, v in inp["tr"] if num(v)]}
+    last = max((it.get("date") or "" for it in ((live.get("quotes") or {}).get("items") or {}).values()), default="")
+    if not date:
+        return "OpenAPI 抓不到資料，這次不更新股價"
+    if date < last:
+        return f"OpenAPI 的資料（{date}）比網站上的（{last}）舊，不更新"
     q = live.get("quotes") or {}
     items = q.get("items") or {}
     val = live.setdefault("valuation", {})
@@ -100,10 +103,12 @@ def daily(live, inp):
             v = val.setdefault(code, {"monthly": [], "snapshots": []})
             v["current"] = {"date": date, "close": close, "pe": num(r.get("pe")), "pb": pb,
                             "yield": num(r.get("yield")), "report": r.get("report")}
+            if date[5:7] in ("01", "04", "07", "10"):  # 季快照：每天覆寫當月那一筆，月底最後一個交易日的會留下來
+                v["snapshots"] = by_month(v.get("snapshots", []), "date", dict(v["current"]))
         done.append(code)
     if done:
         ts = now()
-        live["quotes"] = {"updatedAt": ts, "source": "臺灣證券交易所 每日收盤行情、個股本益比／淨值比（盤後）", "items": items}
+        live["quotes"] = {"updatedAt": ts, "source": "臺灣證券交易所 OpenAPI：上市個股日成交資訊、個股日本益比／殖利率／淨值比（盤後）", "items": items}
         live["updatedAt"] = ts
     if done:
         events(live, inp, date, done)
@@ -135,7 +140,7 @@ def events(live, inp, date, codes):
             out.append({"id": f"{code}-{kind}-{date}", "date": date, "code": code, "kind": kind,
                         "title": f"{name} {code}　{title}", "body": body, "url": f"./#s{code}"})
         if zone and zone != prev and zone == "低估":
-            add("buy", "進入參考買進區", f"收盤 {price:g}，{MN[b['method']]} {mult:g} 倍，低於五年區間的下四分之一。")
+            add("buy", "進入低估區", f"收盤 {price:g}，{MN[b['method']]} {mult:g} 倍，低於五年區間的下四分之一。")
         if zone and zone != prev and zone == "高估":
             add("over", "進入高估區", f"收盤 {price:g}，{MN[b['method']]} {mult:g} 倍，高於五年區間的上四分之一。")
         chg = it.get("change")
