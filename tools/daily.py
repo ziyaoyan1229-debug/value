@@ -1,101 +1,162 @@
 #!/usr/bin/env python3
-"""每天收盤後：向證交所抓全市場盤後資料（MI_INDEX、BWIBBU_d），只取網站上的股票，交給 update_live.py daily。
-在 GitHub Actions 上跑（.github/workflows/daily.yml）。數字照證交所原樣，抓不到就跳過。"""
-import datetime, json, os, re, pathlib, subprocess, sys
+"""盤後資料：只用證交所 OpenAPI（開放資料），整理網站內建股票的收盤、本益比，交給 update_live.py daily。
+在 GitHub Actions 上跑（.github/workflows/daily.yml，傍晚與隔天清晨各一次；OpenAPI 更新時間不固定，同一天的資料重複跑不會重複處理）。
+OpenAPI 只給「最新一個交易日」，所以：
+  - 交易日以資料本身的日期為準（不再假設是今天）
+  - 網站內建股票與加權指數的每日開高低收，自己累積在 data/hist/daily-k.json（K 線圖、個股比較的起點價用）
+  - 除權除息預告（TWT48U_ALL）累積在 data/u/exdiv-notice.json；除息當天用前一天收盤算還原因子，寫進 data/u/exdiv.json
+數字照證交所原樣，抓不到就跳過，不補、不估。"""
+import datetime, json, os, pathlib, subprocess, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from twse import get, col, roc_report
+import openapi as oa
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 codes = set(json.loads((ROOT / "bands.json").read_text(encoding="utf-8")).keys())
 tz = datetime.timezone(datetime.timedelta(hours=8))
-today = datetime.date.fromisoformat(os.environ["DATE"]) if os.environ.get("DATE") else datetime.datetime.now(tz).date()  # DATE＝測試用
-d8 = f"{today:%Y%m%d}"
-inp = {"today": f"{today:%Y-%m-%d}", "date": None, "rows": {}}
+today = datetime.datetime.now(tz).date()
+KP = ROOT / "data" / "hist" / "daily-k.json"
+KEEP = 400  # 每檔保留最近 400 個交易日（約一年半）
 
-a = get(f"MI_INDEX?date={d8}&type=ALLBUT0999&response=json")  # 每日收盤行情（全部，不含權證）
-t = next((t for t in (a or {}).get("tables", []) if "證券代號" in (t.get("fields") or []) and col(t.get("fields"), "收盤價") is not None), None)
-if a and a.get("stat") == "OK" and t and t.get("data"):
-    dd = str(a.get("date") or (a.get("params") or {}).get("date") or "")
-    inp["date"] = f"{dd[:4]}-{dd[4:6]}-{dd[6:8]}" if len(dd) == 8 else None
-    f = t["fields"]
-    ic, iv, io, ih, il, icl = col(f, "證券代號"), col(f, "成交股數"), col(f, "開盤價"), col(f, "最高價"), col(f, "最低價"), col(f, "收盤價")
-    isg, ich = col(f, "漲跌(+/-)"), col(f, "漲跌價差")
-    for r in t["data"]:
-        if r[ic] in codes:
-            sign = "-" if isg is not None and "-" in re.sub(r"<[^>]*>", "", str(r[isg])) else ""
-            inp["rows"][r[ic]] = {"open": r[io], "high": r[ih], "low": r[il], "close": r[icl], "change": sign + str(r[ich]).replace(",", ""), "volume_shares": r[iv]}
-    if "TAIEX" in codes:  # 加權指數：在同一份資料的「價格指數」表
-        for t2 in a.get("tables", []):
-            f2 = t2.get("fields") or []
-            i2, c2, s2, p2 = col(f2, "指數"), col(f2, "收盤指數"), col(f2, "漲跌(+/-)"), col(f2, "漲跌點數")
-            if None in (i2, c2, p2):
-                continue
-            for r in t2.get("data") or []:
-                if str(r[i2]).strip() == "發行量加權股價指數":
-                    sign = "-" if s2 is not None and "-" in re.sub(r"<[^>]*>", "", str(r[s2])) else ""
-                    inp["rows"]["TAIEX"] = {"close": r[c2], "change": sign + str(r[p2]).replace(",", "")}
-    b = get(f"BWIBBU_d?date={d8}&selectType=ALL&response=json")
-    if b and b.get("stat") == "OK" and b.get("data"):
-        f = b["fields"]
-        ic, ipe, ipb, iy, ir = col(f, "證券代號"), col(f, "本益比"), col(f, "股價淨值比"), col(f, "殖利率"), col(f, "財報")
-        for r in b["data"]:
-            if r[ic] in inp["rows"]:
-                pe = r[ipe]
-                inp["rows"][r[ic]].update({"pe": None if str(pe).strip() in ("-", "") else pe, "pb": r[ipb], "yield": r[iy], "report": roc_report(r[ir]) if ir is not None else None})
-# 個股比較的漲跌起點：1、3、5 年前那天（遇假日往前找）的收盤價，和加權報酬指數（含息）最近的每日值
-def closes_on(day):
+
+def load(p, default):
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
+
+
+def save(p, obj):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+day, quotes = oa.twse_quotes()
+pday, ratios = oa.twse_ratios()
+iday, ix = oa.taiex()
+inp = {"today": f"{today:%Y-%m-%d}", "date": day, "rows": {}}
+print("資料日期：行情", day, "本益比", pday, "指數", iday, flush=True)
+
+for c in codes:
+    q = quotes.get(c)
+    if not q:
+        continue
+    row = {"open": q["open"], "high": q["high"], "low": q["low"], "close": q["close"], "change": q["change"], "volume_shares": q["shares"]}
+    if pday == day and c in ratios:
+        pe, pb, dy = ratios[c]
+        row.update({"pe": pe, "pb": pb, "yield": dy, "report": None})
+    inp["rows"][c] = row
+if "TAIEX" in codes and ix and iday == day:
+    inp["rows"]["TAIEX"] = {"close": ix["close"], "change": ix["change"]}
+
+# 每日開高低收：自己累積（OpenAPI 不能查過去的日期）
+K = load(KP, {"source": "臺灣證券交易所 OpenAPI：上市個股日成交資訊（STOCK_DAY_ALL）、發行量加權股價指數歷史資料（MI_5MINS_HIST）", "items": {}})
+if day:
+    for c, r in inp["rows"].items():
+        if c == "TAIEX":
+            continue
+        bars = [b for b in K["items"].get(c, []) if b[0] != day]
+        v = r.get("volume_shares")
+        bars.append([day, r.get("open"), r.get("high"), r.get("low"), r["close"], round(v / 1000) if v else 0])
+        K["items"][c] = sorted(bars)[-KEEP:]
+if "TAIEX" in codes:  # 指數：本月每天都有，整個月併進去
+    bars = {b[0]: b for b in K["items"].get("TAIEX", [])}
+    for x in oa.taiex_month():
+        bars[x["date"]] = [x["date"], x["o"], x["h"], x["l"], x["c"], 0]
+    if bars:
+        K["items"]["TAIEX"] = sorted(bars.values())[-KEEP:]
+K["updated"] = datetime.datetime.now(tz).strftime("%Y-%m-%d %H:%M")
+save(KP, K)
+
+
+# 個股比較的漲跌起點：1、3、5 年前那天（遇假日往前找 7 天）的收盤，用本站自己存的資料（K 線檔、全部股票的月資料）
+def month_closes(ymk):
+    out = {}
+    p = ROOT / "data" / "u" / "m" / f"{ymk}.twse.json"
+    if p.exists():
+        o = json.loads(p.read_text(encoding="utf-8"))
+        for c, arr in (o.get("closes") or {}).items():
+            if c in codes:
+                out[c] = {d: v for d, v in zip(o["days"], arr) if v}
+    return out
+
+
+def closes_on(target):
     for k in range(8):
-        dt = day - datetime.timedelta(days=k)
-        if dt.weekday() >= 5:
-            continue
-        j = get(f"MI_INDEX?date={dt:%Y%m%d}&type=ALLBUT0999&response=json")
-        tb = next((t for t in (j or {}).get("tables", []) if "證券代號" in (t.get("fields") or []) and col(t.get("fields"), "收盤價") is not None), None)
-        if not (j and j.get("stat") == "OK" and tb and tb.get("data")):
-            continue
-        f = tb["fields"]; ic, icl = col(f, "證券代號"), col(f, "收盤價")
-        out = {r[ic]: str(r[icl]).replace(",", "") for r in tb["data"] if r[ic] in codes}
-        for t2 in j.get("tables", []):
-            f2 = t2.get("fields") or []; i2, c2 = col(f2, "指數"), col(f2, "收盤指數")
-            if None not in (i2, c2):
-                for r in t2.get("data") or []:
-                    if str(r[i2]).strip() == "發行量加權股價指數":
-                        out["TAIEX"] = str(r[c2]).replace(",", "")
-        return {"date": f"{dt:%Y-%m-%d}", "closes": out}
+        d = (target - datetime.timedelta(days=k)).isoformat()
+        got = {c: b[4] for c, bars in K["items"].items() for b in bars if b[0] == d and b[4]}
+        for c, m in month_closes(d[:7]).items():
+            if d in m:
+                got.setdefault(c, m[d])
+        if len(got) >= max(1, len(codes) // 2):
+            return {"date": d, "closes": got}
+    # 舊月份沒有每天的收盤：改用前一個月最後一個交易日的收盤（月資料裡的月底收盤），網頁會寫出實際日期
+    prev = (target.replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")
+    p = ROOT / "data" / "u" / "m" / f"{prev}.twse.json"
+    if p.exists():
+        o = json.loads(p.read_text(encoding="utf-8"))
+        got = {c: x[4] for c, x in (o.get("rows") or {}).items() if c in codes and x[4]}
+        if o.get("days") and got:
+            return {"date": o["days"][-1], "closes": got}
     return None
 
 
 inp["base"] = {}
+ref = datetime.date.fromisoformat(day) if day else today
 for yrs in (1, 3, 5):
     try:
-        day = today.replace(year=today.year - yrs)
+        t = ref.replace(year=ref.year - yrs)
     except ValueError:  # 2/29
-        day = today.replace(year=today.year - yrs, day=28)
-    b0 = closes_on(day)
+        t = ref.replace(year=ref.year - yrs, day=28)
+    b0 = closes_on(t)
     if b0:
         inp["base"][f"{yrs}y"] = b0
-inp["tr"] = []
-for m0 in sorted({today.replace(day=1), (today.replace(day=1) - datetime.timedelta(days=1)).replace(day=1)}):
-    j = get(f"https://www.twse.com.tw/rwd/zh/TAIEX/MFI94U?date={m0:%Y%m}01&response=json")
-    if j and j.get("stat") == "OK" and j.get("data"):
-        f = j["fields"]; i0, iv = 0, col(f, "報酬指數", "指數")
-        for r in j["data"]:
-            y, mm, dd2 = [int(x) for x in str(r[i0]).strip().split("/")]
-            inp["tr"].append([f"{y + 1911:04d}-{mm:02d}-{dd2:02d}", str(r[iv]).replace(",", "")])
-print("漲跌起點", {k: (v["date"], len(v["closes"])) for k, v in inp["base"].items()}, "報酬指數", inp["tr"][-1:] , flush=True)
+print("漲跌起點", {k: (v["date"], len(v["closes"])) for k, v in inp["base"].items()} or "本站資料還不夠（網頁改用月均價當起點）", flush=True)
 
-x = get("https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL")  # 除權除息預告（休市也抓）
-if isinstance(x, list):
-    inp["exdiv"] = []
-    for r in x:
-        c, dt = str(r.get("Code", "")).strip(), str(r.get("Date", "")).strip()
-        if c in codes and len(dt) == 7:
-            inp["exdiv"].append({"code": c, "name": r.get("Name"), "date": f"{int(dt[:3]) + 1911}-{dt[3:5]}-{dt[5:]}",
-                                 "type": r.get("Exdividend"), "cash": r.get("CashDividend") or None,
-                                 "stock": r.get("StockDividendRatio") or None})
-    print("除權息預告", len(x), "筆，網站股票", len(inp["exdiv"]), flush=True)
+# 加權報酬指數（含息）：OpenAPI 只有本月，和上次存的合併，留最近 90 天
+old_live = load(ROOT / "live.json", {})
+tr = {d: v for d, v in (old_live.get("tr") or {}).get("daily", [])}
+for d, v in oa.total_return_month():
+    tr[d] = v
+inp["tr"] = sorted(tr.items())[-90:]
+
+# 除權除息預告：網站行事曆用；另外累積全部股票的預告，除息當天算還原因子
+notice = oa.exdiv_notice()
+if notice:
+    inp["exdiv"] = [x for x in notice if x["code"] in codes]
+    NP = ROOT / "data" / "u" / "exdiv-notice.json"
+    log = {(x["code"], x["date"]): x for x in load(NP, [])}
+    for x in notice:
+        log[(x["code"], x["date"])] = x
+    keep = (today - datetime.timedelta(days=60)).isoformat()
+    save(NP, sorted((x for x in log.values() if x["date"] >= keep), key=lambda x: (x["date"], x["code"])))
+    print("除權息預告", len(notice), "筆，網站股票", len(inp["exdiv"]), flush=True)
+    if day:
+        EP = ROOT / "data" / "u" / "exdiv.json"
+        ev = load(EP, {"source": "本站依證交所 OpenAPI 除權除息預告表（TWT48U_ALL）與前一交易日收盤自行計算：還原因子＝(前一日收盤 − 現金股利) ÷ (1 ＋ 配股率) ÷ 前一日收盤", "events": {}})
+        prev_close = {}
+        for c, bars in K["items"].items():
+            p = [b for b in bars if b[0] < day]
+            if p:
+                prev_close[c] = p[-1][4]
+        for p in sorted((ROOT / "data" / "u" / "m").glob("*.twse.json"))[-2:]:
+            o = json.loads(p.read_text(encoding="utf-8"))
+            for c, arr in (o.get("closes") or {}).items():
+                vals = [(d, v) for d, v in zip(o["days"], arr) if v and d < day]
+                if vals:
+                    prev_close[c] = vals[-1][1]
+        n = 0
+        for x in log.values():
+            if x["date"] != day:
+                continue
+            pc, cash, stk = prev_close.get(x["code"]), x.get("cash") or 0, x.get("stock") or 0
+            if not pc or not (cash or stk) or cash >= pc:
+                continue
+            refp = (pc - cash) / (1 + (stk if stk < 1 else 0))
+            e = {"date": day, "f": round(refp / pc, 6), "v": round(pc - refp, 6), "t": x.get("type") or None}
+            lst = [y for y in ev["events"].get(x["code"], []) if y["date"] != day] + [e]
+            ev["events"][x["code"]] = sorted(lst, key=lambda y: y["date"])
+            n += 1
+        ev["updated"] = datetime.datetime.now(tz).strftime("%Y-%m-%d %H:%M")
+        save(EP, ev)
+        print("今天除權息、算出還原因子", n, "檔", flush=True)
+
 print("資料日期", inp["date"], "抓到", len(inp["rows"]), "/", len(codes), "缺", sorted(codes - set(inp["rows"])), flush=True)
 p = pathlib.Path("/tmp/in.json"); p.write_text(json.dumps(inp, ensure_ascii=False), encoding="utf-8")
 subprocess.run([sys.executable, str(ROOT / "tools" / "update_live.py"), "daily", str(p)], check=True)
-if os.environ.get("DATE"):
-    lv = json.loads((ROOT / "live.json").read_text(encoding="utf-8"))
-    print("測試：quotes", len((lv.get("quotes") or {}).get("items", {})), "valuation", len(lv.get("valuation", {})), "events", [e["id"] for e in lv.get("events", []) if e["date"] == inp["date"]])

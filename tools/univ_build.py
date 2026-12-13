@@ -49,34 +49,13 @@ def industries():
 
 
 def divs():
-    """上市股票的除權息還原因子（證交所除權除息計算結果表 TWT49U），和網站內建股票的含息報酬同算法"""
-    out, ok = {}, False
-    for y in range(today.year - 5, today.year + 1):
-        end = min(datetime.date(y, 12, 31), today)
-        j = get(f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U?startDate={y}0101&endDate={end:%Y%m%d}&response=json")
-        if not (isinstance(j, dict) and j.get("stat") == "OK" and j.get("data")):
-            print("TWT49U 抓不到", y, flush=True)
-            continue
-        ok = True
-        f = j["fields"]
-        ix = {k: f.index(k) for k in ("資料日期", "股票代號", "除權息前收盤價", "除權息參考價", "權/息") if k in f}
-        iv = next((i for i, k in enumerate(f) if k.startswith("權值")), None)
-        for r in j["data"]:
-            try:
-                c = str(r[ix["股票代號"]]).strip()
-                pc, ref = float(str(r[ix["除權息前收盤價"]]).replace(",", "")), float(str(r[ix["除權息參考價"]]).replace(",", ""))
-                yy, mm, dd = [int(x) for x in str(r[ix["資料日期"]]).replace("年", "/").replace("月", "/").replace("日", "").split("/")]
-            except (ValueError, KeyError, IndexError):
-                continue
-            if not (0 < ref < pc):
-                continue
-            v = None
-            try:
-                v = float(str(r[iv]).replace(",", "")) if iv is not None else None
-            except ValueError:
-                pass
-            out.setdefault(c, {})[f"{yy + 1911:04d}-{mm:02d}-{dd:02d}"] = {"f": round(ref / pc, 6), "v": v, "t": str(r[ix["權/息"]]).strip() if "權/息" in ix else None}
-    return {c: [{"date": d, **e} for d, e in sorted(v.items())] for c, v in out.items()}, ok
+    """上市股票的除權息還原因子：本站累積的 data/u/exdiv.json（daily.py 依證交所 OpenAPI 除權除息預告表與前一日收盤計算；
+    2026/12 以前的歷史是之前整理好的），和網站內建股票的含息報酬同算法"""
+    p = U / "exdiv.json"
+    if not p.exists():
+        return {}, False
+    ev = json.loads(p.read_text(encoding="utf-8")).get("events", {})
+    return ev, bool(ev)
 
 
 def pct(vals, q):
@@ -180,10 +159,5 @@ rdays = sorted({d for v in rec_out["items"].values() for d, _ in v})[-20:]
 ritems = {c: [dict(v).get(d) for d in rdays] for c, v in rec_out["items"].items()}
 (U / "recent.json").write_text(json.dumps({"updated": datetime.datetime.now(tz).strftime("%Y-%m-%d %H:%M"), "days": rdays, "items": ritems},
                                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-# 每日收盤只留最近兩個月，舊月份拿掉省空間
-keep = (today.replace(day=1) - datetime.timedelta(days=40)).strftime("%Y-%m")
-for p, mo in zip(files, months):
-    if mo.get("closes") and mo["ym"] < keep and mo.get("complete"):
-        mo.pop("closes")
-        p.write_text(json.dumps(mo, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+# 每日收盤全部保留：OpenAPI 不能查過去的日期，個股比較的 1／3／5 年起點價要靠這些
 print("全部", len(alli), "重做河流圖", built, "最新月份", latest_ym, flush=True)
