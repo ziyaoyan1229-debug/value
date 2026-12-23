@@ -122,6 +122,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 .panel{padding-top:18px}
 .chartbox{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px 12px 6px;position:relative}
 .charttools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.mislink{padding:5px 12px;font-size:13px;text-decoration:none;font-weight:700;white-space:nowrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{appearance:none;border:0;background:none;padding:5px 12px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);font-weight:700}
@@ -1355,51 +1356,93 @@ function btPanel(s) {
     <p class="muted small">${SRC(s.code)} 回測是用過去的價格模擬，不是投資建議，也不會幫你下單。</p>`;
 }
 
-// K 線圖（日 K）：本站每天從證交所 OpenAPI（開放資料）存下來的每日開高低收（data/hist/daily-k.json），
-// 只有網站內建的股票和加權指數。OpenAPI 不能查過去的日期，所以資料從 2026 年 12 月開始累積。
-// 2026/12 起不再由瀏覽器抓證交所網頁、也不再轉送盤中即時價和 Yahoo 5 分 K（沒有授權）。
-const KD = {range: 6, mem: null, err: '', busy: false};
+// K 線圖：
+//   日 K：本站每天從證交所 OpenAPI（開放資料）存下來的每日開高低收（data/hist/daily-k.json），只有網站內建的股票和加權指數。
+//         OpenAPI 不能查過去的日期，所以資料從 2026 年 12 月開始累積。
+//   月線：每月最高、最低和月均價（河流圖用的同一份月資料，2021 年起），日 K 還不夠長時先看這個。開放資料沒有每月開盤價，所以畫成「高低線＋月均價」，不假造開盤。
+// 顏色照台灣習慣：紅色＝漲，綠色＝跌。
+// 2026/12 起不再由瀏覽器抓證交所網頁、也不再轉送盤中即時價和 Yahoo 5 分 K（沒有授權）；盤中價格改成連到證交所官網「基本市況報導」免費頁。
+const KD = {range: 6, mrange: 60, kind: null, mem: null, err: '', busy: false};
 const tpe = () => { const d = new Date(Date.now() + 8 * 3600e3); return {ymd: d.toISOString().slice(0, 10), ym: d.toISOString().slice(0, 7).replace('-', '')}; };
 function kBars(code) {
   const all = (KD.mem && KD.mem.items && KD.mem.items[code]) || [], now = tpe();
   const from = new Date(Date.UTC(+now.ym.slice(0, 4), +now.ym.slice(4) - KD.range, 1)).toISOString().slice(0, 10);
   return all.filter(b => b[0] >= from && b[4]).map(b => ({date: b[0], o: b[1] || b[4], h: b[2] || b[4], l: b[3] || b[4], c: b[4], v: b[5] || 0}));
 }
+function mBars(s) {
+  const all = (s.monthly || []).filter(m => m.high > 0 && m.low > 0 && m.avg > 0);
+  return all.slice(-KD.mrange).map(m => ({ym: m.ym, h: m.high, l: m.low, a: m.avg}));
+}
+const kDays = code => ((KD.mem && KD.mem.items && KD.mem.items[code]) || []).length;
+const kKind = s => KD.kind || (kDays(s.code) >= 40 || !(s.monthly || []).length ? 'd' : 'm'); // 日 K 不到 40 天時，先看月線
+const kFit = (n, bw) => Math.max(bw, Math.min(24, Math.floor(((KD.cw || 360) - 82) / Math.max(n, 1)))); // 根數少或螢幕寬時把 K 棒畫粗，填滿整個寬度
 const ma = (rows, n) => rows.map((r, i) => i < n - 1 ? null : rows.slice(i - n + 1, i + 1).reduce((a, x) => a + x.c, 0) / n);
-function kSVG(rows, opt) {
-  if (!rows.length) return '<p class="nodata">無資料</p>';
-  const bw = opt.bw || 8, W = Math.max(360, rows.length * bw + 56), H = 300, PH = 210, VT = 228, VH = 60, L = 6, R = 50;
-  const hs = rows.map(r => r.h).concat(opt.ref ? [opt.ref] : []), ls = rows.map(r => r.l).concat(opt.ref ? [opt.ref] : []), hi = Math.max(...hs), lo = Math.min(...ls), pad = (hi - lo) * .06 || hi * .01;
-  const top = hi + pad, bot = lo - pad, vmax = Math.max(...rows.map(r => r.v), 1);
+function kFrame(rows, bw, H, PH, extra) {
+  const R = 50, W = Math.max(320, rows.length * bw + 56), L = Math.max(6, W - R - 4 - rows.length * bw); // 根數少的時候靠右（最新的一根貼著價格刻度），不會被捲到看不見
+  const hi = Math.max(...rows.map(r => r.h), ...extra), lo = Math.min(...rows.map(r => r.l), ...extra), pad = (hi - lo) * .06 || hi * .01;
+  const top = hi + pad, bot = lo - pad;
   const x = i => L + i * bw + bw / 2, y = p => 8 + (PH - 8) * (top - p) / (top - bot);
   const step = niceStep((top - bot) / 4); let grid = '';
   for (let g = Math.ceil(bot / step) * step; g <= top; g += step) grid += `<line x1="${L}" x2="${W - R}" y1="${y(g).toFixed(1)}" y2="${y(g).toFixed(1)}" stroke="var(--line)"/><text x="${W - R + 4}" y="${(y(g) + 4).toFixed(1)}">${fmt(g, dp(g))}</text>`;
-  let lab = '', last = '';
-  rows.forEach((r, i) => { const k = opt.label(r, i); if (k && k !== last) { last = k; lab += `<line x1="${x(i)}" x2="${x(i)}" y1="8" y2="${PH}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${x(i) + 3}" y="${H - 2}">${k}</text>`; } });
-  const body = rows.map((r, i) => { const up = r.c >= r.o, col = up ? 'var(--up)' : 'var(--dn)', yt = y(Math.max(r.o, r.c)), hgt = Math.max(1, Math.abs(y(r.o) - y(r.c)));
-    return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(r.h).toFixed(1)}" y2="${y(r.l).toFixed(1)}" stroke="${col}"/><rect x="${(x(i) - bw * .35).toFixed(1)}" y="${yt.toFixed(1)}" width="${(bw * .7).toFixed(1)}" height="${hgt.toFixed(1)}" fill="${up ? 'var(--surface)' : col}" stroke="${col}"${r.live ? ' stroke-dasharray="2 1"' : ''}/><rect x="${(x(i) - bw * .35).toFixed(1)}" y="${(VT + VH - VH * r.v / vmax).toFixed(1)}" width="${(bw * .7).toFixed(1)}" height="${(VH * r.v / vmax).toFixed(1)}" fill="${col}" opacity=".45"/>`; }).join('');
+  const labels = fn => { let lab = '', last = ''; rows.forEach((r, i) => { const k = fn(r, i); if (k && k !== last) { last = k; lab += `<line x1="${x(i)}" x2="${x(i)}" y1="8" y2="${PH}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${x(i) + 3}" y="${H - 2}">${k}</text>`; } }); return lab; };
   const line = (vals, col) => { const p = vals.map((v, i) => v == null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`).filter(Boolean); return p.length > 1 ? `<polyline points="${p.join(' ')}" fill="none" stroke="${col}" stroke-width="1.4"/>` : ''; };
-  const ref = opt.ref ? `<line x1="${L}" x2="${W - R}" y1="${y(opt.ref).toFixed(1)}" y2="${y(opt.ref).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="4 3"/>` : '';
-  return `<div class="chart kchart"><svg viewBox="0 0 ${W} ${H}" style="width:${W}px;min-width:0" data-bw="${bw}" data-l="${L}" role="img" aria-label="K 線圖">${grid}${lab}${ref}${body}${opt.ma ? line(ma(rows, 5), 'var(--fair)') + line(ma(rows, 20), 'var(--here)') : ''}</svg></div>`;
+  const wrap = (inner, label) => `<div class="chart kchart"><svg viewBox="0 0 ${W} ${H}" style="width:${W}px;min-width:0" data-bw="${bw}" data-l="${L}" role="img" aria-label="${label}">${grid}${inner}</svg></div>`;
+  return {L, R, W, x, y, labels, line, wrap};
+}
+function kSVG(rows, opt) {
+  if (!rows.length) return '<p class="nodata">無資料</p>';
+  const bw = kFit(rows.length, opt.bw || 8), H = 300, PH = 210, VT = 228, VH = 60, vmax = Math.max(...rows.map(r => r.v), 1);
+  const F = kFrame(rows, bw, H, PH, opt.ref ? [opt.ref] : []), {x, y} = F;
+  const body = rows.map((r, i) => { const up = r.c >= r.o, col = up ? 'var(--up)' : 'var(--dn)', yt = y(Math.max(r.o, r.c)), hgt = Math.max(1, Math.abs(y(r.o) - y(r.c)));
+    return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(r.h).toFixed(1)}" y2="${y(r.l).toFixed(1)}" stroke="${col}"/><rect x="${(x(i) - bw * .35).toFixed(1)}" y="${yt.toFixed(1)}" width="${(bw * .7).toFixed(1)}" height="${hgt.toFixed(1)}" fill="${col}" stroke="${col}"${r.live ? ' stroke-dasharray="2 1"' : ''}/><rect x="${(x(i) - bw * .35).toFixed(1)}" y="${(VT + VH - VH * r.v / vmax).toFixed(1)}" width="${(bw * .7).toFixed(1)}" height="${(VH * r.v / vmax).toFixed(1)}" fill="${col}" opacity=".45"/>`; }).join('');
+  const ref = opt.ref ? `<line x1="${F.L}" x2="${F.W - F.R}" y1="${y(opt.ref).toFixed(1)}" y2="${y(opt.ref).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="4 3"/>` : '';
+  return F.wrap(F.labels(opt.label) + ref + body + (opt.ma ? F.line(ma(rows, 5), 'var(--fair)') + F.line(ma(rows, 20), 'var(--here)') : ''), 'K 線圖');
+}
+// 月線：每月一根，直線＝最高到最低，橫槓＝月均價；比上個月均價高是紅色、低是綠色
+function mSVG(rows, bw) {
+  if (!rows.length) return '<p class="nodata">無資料</p>';
+  bw = kFit(rows.length, bw); const H = 250, PH = 228, F = kFrame(rows, bw, H, PH, []), {x, y} = F, t = Math.max(3, bw * .4);
+  const body = rows.map((r, i) => { const p = rows[i - 1], col = !p || r.a >= p.a ? 'var(--up)' : 'var(--dn)';
+    return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(r.h).toFixed(1)}" y2="${y(r.l).toFixed(1)}" stroke="${col}" stroke-width="${Math.max(2, bw * .3).toFixed(1)}" stroke-linecap="round"/><line x1="${(x(i) - t).toFixed(1)}" x2="${(x(i) + t).toFixed(1)}" y1="${y(r.a).toFixed(1)}" y2="${y(r.a).toFixed(1)}" stroke="${col}" stroke-width="2"/>`; }).join('');
+  const ma12 = rows.map((r, i) => i < 11 ? null : rows.slice(i - 11, i + 1).reduce((a, z) => a + z.a, 0) / 12);
+  return F.wrap(F.labels(r => r.ym.slice(0, 4)) + body + F.line(ma12, 'var(--here)'), '月線圖');
 }
 function kInfo(r, prev) { if (!r) return ''; const c = prev ? (r.c / prev - 1) * 100 : null;
   return `<b>${r.t || r.date}</b>　開 <span class="num">${fmt(r.o, dp(r.o))}</span>　高 <span class="num">${fmt(r.h, dp(r.h))}</span>　低 <span class="num">${fmt(r.l, dp(r.l))}</span>　收 <span class="num ${cls(c)}">${fmt(r.c, dp(r.c))}</span>${c != null ? `　<span class="num ${cls(c)}">${c > 0 ? '+' : ''}${fmt(c, 2)}%</span>` : ''}　量 <span class="num">${Math.round(r.v).toLocaleString()}</span> 張`; }
+function mInfo(r, prev) { if (!r) return ''; const c = prev ? (r.a / prev.a - 1) * 100 : null;
+  return `<b>${r.ym.replace('-', '/')}</b>　最高 <span class="num">${fmt(r.h, dp(r.h))}</span>　最低 <span class="num">${fmt(r.l, dp(r.l))}</span>　月均價 <span class="num ${cls(c)}">${fmt(r.a, dp(r.a))}</span>${c != null ? `　<span class="num ${cls(c)}">比上月 ${c > 0 ? '+' : ''}${fmt(c, 2)}%</span>` : ''}`; }
+// 盤中價格：本站沒有盤中行情的授權，連到證交所官網「基本市況報導」（免費瀏覽，延遲約 5 秒～1 分鐘，以官網為準）
+const misUrl = s => s.code === 'TAIEX' ? 'https://mis.twse.com.tw/stock/index?lang=zhHant' : `https://mis.twse.com.tw/stock/fibest.jsp?stock=${encodeURIComponent(s.code)}&lang=zhHant`;
+const misBtn = s => `<a class="btn small mislink" href="${misUrl(s)}" target="_blank" rel="noopener">看盤中價（證交所官網）↗</a>`;
 function kPanel(s) {
   const segs = (k, list) => `<div class="seg">${list.map(([v, t]) => `<button type="button" data-${k}="${v}" aria-pressed="${KD[k] == v}">${t}</button>`).join('')}</div>`;
-  let chart = '<p class="nodata">讀取中…</p>', rows = [];
+  const kind = kKind(s), hasM = (s.monthly || []).length > 0;
+  let chart = '<p class="nodata">讀取中…</p>', info = '', tools = '', note = '';
   const has = KD.mem && KD.mem.items && KD.mem.items[s.code];
-  if (KD.mem) {
-    rows = kBars(s.code);
-    chart = !has ? `<p class="nodata">${s.univ ? '這檔股票沒有日 K 資料。K 線圖只提供網站內建的股票和加權指數，可以看「河流圖」。' : '日 K 從 2026 年 12 月開始每天收盤後累積一筆，過幾個交易日就會出現。'}</p>`
-      : rows.length ? kSVG(rows, {bw: KD.range <= 3 ? 12 : KD.range <= 6 ? 8 : 5, ma: true, label: r => r.date.slice(0, 7).replace('-', '/')}) : '<p class="nodata">無資料</p>';
+  const kindSeg = `<div class="seg">${[['d', '日 K'], ['m', '月線']].map(([v, t]) => `<button type="button" data-kind="${v}" aria-pressed="${kind === v}">${t}</button>`).join('')}</div>`;
+  if (kind === 'm') {
+    const rows = mBars(s), last = rows[rows.length - 1];
+    chart = rows.length ? mSVG(rows, KD.mrange <= 24 ? 16 : 9) : '<p class="nodata">無資料</p>';
+    info = mInfo(last, rows[rows.length - 2]);
+    tools = segs('mrange', [[24, '2 年'], [60, '5 年'], [999, '全部']]);
+    note = `月線：每月的最高價、最低價和月均價（成交金額 ÷ 成交股數），來源同河流圖（臺灣證券交易所、證券櫃檯買賣中心開放資料）${s.monthly && s.monthly.length ? `，從 ${s.monthly[0].ym} 開始` : ''}。開放資料沒有每月開盤價，所以直線是當月最高到最低、橫槓是月均價；比上個月均價高是紅色，低是綠色。紫線＝12 個月均價。`;
+  } else {
+    let rows = [];
+    if (KD.mem) {
+      rows = kBars(s.code);
+      chart = !has ? `<p class="nodata">${s.univ ? '這檔股票沒有日 K 資料，可以看「月線」或「河流圖」。' : '日 K 從 2026 年 12 月開始每天收盤後累積一筆，過幾個交易日就會出現。'}</p>`
+        : rows.length ? kSVG(rows, {bw: KD.range <= 3 ? 12 : KD.range <= 6 ? 8 : 5, ma: true, label: r => r.date.slice(0, 7).replace('-', '/')}) : '<p class="nodata">無資料</p>';
+    }
+    if (KD.err) chart = `<p class="nodata">${esc(KD.err)}</p>`;
+    const first = has ? KD.mem.items[s.code][0][0] : null, lastRow = rows[rows.length - 1];
+    info = kInfo(lastRow, rows[rows.length - 2]?.c);
+    tools = segs('range', [[3, '3 個月'], [6, '6 個月'], [12, '1 年']]);
+    note = `日 K：臺灣證券交易所 OpenAPI（開放資料）「${s.code === 'TAIEX' ? '發行量加權股價指數歷史資料' : '上市個股日成交資訊'}」，本站每天收盤後存一筆${first ? `，目前從 ${first} 開始` : ''}。紅色＝收盤比開盤高（漲），綠色＝收盤比開盤低（跌）。成交量單位：張。黃線＝5 日均線，紫線＝20 日均線。`;
+    if (first && kDays(s.code) < 40 && hasM) note += ' 日 K 還不到兩個月，想看長一點的走勢請按「月線」。';
   }
-  if (KD.err) chart = `<p class="nodata">${esc(KD.err)}</p>`;
-  const first = has ? KD.mem.items[s.code][0][0] : null;
-  const note = `日 K：臺灣證券交易所 OpenAPI（開放資料）「${s.code === 'TAIEX' ? '發行量加權股價指數歷史資料' : '上市個股日成交資訊'}」，本站每天收盤後存一筆${first ? `，目前從 ${first} 開始` : ''}，不提供盤中即時價。成交量單位：張。黃線＝5 日均線，紫線＝20 日均線。`;
-  const lastRow = rows[rows.length - 1], prevC = rows[rows.length - 2]?.c;
-  return `<div class="chartbox"><div class="charttools">${segs('range', [[3, '3 個月'], [6, '6 個月'], [12, '1 年']])}</div>
-    <div class="kinfo" id="kinfo">${kInfo(lastRow, prevC)}</div>${chart}</div>
-    <p class="src">${note}</p>`;
+  return `<div class="chartbox"><div class="charttools">${hasM ? kindSeg : ''}${tools}${s.univ && s.market === '上櫃' ? '' : misBtn(s)}</div>
+    <div class="kinfo" id="kinfo">${info}</div>${chart}</div>
+    <p class="src">${note} 本站只有收盤後的資料；盤中價格請按「看盤中價」到證交所官網查看。</p>`;
 }
 async function kLoad(s) {
   if (KD.mem || KD.busy) { kDraw(s); return; }
@@ -1411,13 +1454,16 @@ async function kLoad(s) {
 }
 function kDraw(s) {
   const p = document.getElementById('panel'); if (!p || p.dataset.k !== s.code) return;
+  KD.cw = p.clientWidth || 360;
   p.innerHTML = kPanel(s);
   const c = p.querySelector('.kchart'); if (c) { const end = () => { c.scrollLeft = c.scrollWidth; }; end(); requestAnimationFrame(end); setTimeout(end, 250); } // 停在最新的一根
   p.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { KD.range = +b.dataset.range; kDraw(s); });
+  p.querySelectorAll('[data-mrange]').forEach(b => b.onclick = () => { KD.mrange = +b.dataset.mrange; kDraw(s); });
+  p.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { KD.kind = b.dataset.kind; kDraw(s); });
   const svg = p.querySelector('.kchart svg'); if (!svg) return;
-  const rows = kBars(s.code);
+  const monthly = kKind(s) === 'm', rows = monthly ? mBars(s) : kBars(s.code);
   const pick = e => { const bw = +svg.dataset.bw, rc = svg.getBoundingClientRect(), vx = (e.clientX - rc.left) * svg.viewBox.baseVal.width / rc.width, i = Math.floor((vx - +svg.dataset.l) / bw);
-    if (i >= 0 && i < rows.length) document.getElementById('kinfo').innerHTML = kInfo(rows[i], rows[i - 1]?.c); };
+    if (i >= 0 && i < rows.length) document.getElementById('kinfo').innerHTML = monthly ? mInfo(rows[i], rows[i - 1]) : kInfo(rows[i], rows[i - 1]?.c); };
   svg.addEventListener('pointermove', pick); svg.addEventListener('pointerdown', pick);
 }
 // 通知：依使用者群組比對每日盤後資料，存在這台瀏覽器
